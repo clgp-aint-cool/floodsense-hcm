@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { Navigation, Plus, Minus } from 'lucide-react';
-import { SEVERITY, LEVELS } from '../severity';
+import { SEVERITY, LEGEND } from '../severity';
 
 // Khoá bản đồ trong phạm vi TP.HCM
 const HCMC_BOUNDS = [[10.55, 106.48], [10.98, 106.84]];
@@ -105,7 +105,7 @@ export default function FloodMap({ devices = [], selectedLocation }) {
         padding: '11px 18px', display: 'flex', alignItems: 'center', gap: '18px',
         boxShadow: '0 12px 35px rgba(0,0,0,0.6)', pointerEvents: 'none',
       }}>
-        {LEVELS.map(key => (
+        {LEGEND.map(key => (
           <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: SEVERITY[key].color, boxShadow: `0 0 8px ${SEVERITY[key].color}` }} />
             <span style={{ fontSize: '11px', fontWeight: 700, color: SEVERITY[key].color }}>{SEVERITY[key].label}</span>

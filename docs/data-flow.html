@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="flood">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FloodSense HCM · Luồng dữ liệu từ trạm đo tới backend</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet">
+  <style>
+    [data-theme="flood"] {
+      --bg: #030b17; --panel: rgba(14, 32, 56, .55); --panel-solid: #0a1626;
+      --line: rgba(125, 211, 252, .10); --line2: rgba(125, 211, 252, .22);
+      --ink: #f1f7ff; --ink2: #cfe0f2; --ink3: #8aa4c0; --ink4: #4a6380;
+      --a1: #38bdf8; --a1-bg: rgba(56, 189, 248, .10);
+      --a2: #f43f5e; --a2-bg: rgba(244, 63, 94, .10);
+      --a3: #fbbf24; --a3-bg: rgba(251, 191, 36, .10);
+      --ok: #34d399; --ok-bg: rgba(52, 211, 153, .10);
+      --vi: #a78bfa; --vi-bg: rgba(167, 139, 250, .10);
+      --warn: #fb923c; --code-bg: rgba(0, 0, 0, .45);
+      --water: rgba(56, 189, 248, .55); --glow: rgba(56, 189, 248, .10);
+    }
+    [data-theme="paper"] {
+      --bg: #eef5fb; --panel: rgba(255, 255, 255, .92); --panel-solid: #fff;
+      --line: rgba(3, 105, 161, .12); --line2: rgba(3, 105, 161, .26);
+      --ink: #0b1b2b; --ink2: #24384d; --ink3: #5b7186; --ink4: #9fb1c2;
+      --a1: #0284c7; --a1-bg: rgba(2, 132, 199, .08);
+      --a2: #dc2626; --a2-bg: rgba(220, 38, 38, .07);
+      --a3: #ca8a04; --a3-bg: rgba(202, 138, 4, .10);
+      --ok: #059669; --ok-bg: rgba(5, 150, 105, .09);
+      --vi: #7c3aed; --vi-bg: rgba(124, 58, 237, .08);
+      --warn: #ea580c; --code-bg: #f3f8fc;
+      --water: rgba(2, 132, 199, .35); --glow: rgba(2, 132, 199, .07);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Be Vietnam Pro", system-ui, sans-serif; color: var(--ink);
+      background: radial-gradient(1200px 600px at 15% -10%, var(--glow), transparent 60%), var(--bg);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 36px 28px 64px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+    .eyebrow { font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: .14em; color: var(--a1); text-transform: uppercase; }
+    h1 { font-size: 40px; line-height: 1.15; margin: 8px 0 10px; letter-spacing: -.02em; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, #22d3ee, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--ink3); max-width: 820px; margin: 0; }
+    .theme-sw { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel); flex-shrink: 0; }
+    .theme-sw button { border: 0; background: none; color: var(--ink3); font: 600 13px "Be Vietnam Pro"; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+    .theme-sw button.on { background: var(--a1); color: var(--panel-solid); }
+
+    .panel { background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; backdrop-filter: blur(8px); }
+    h2 { font-size: 22px; margin: 44px 0 6px; }
+    h2 + p { color: var(--ink3); margin: 0 0 16px; }
+
+    /* ---- sơ đồ tổng ---- */
+    #flow { margin-top: 28px; padding: 14px 18px 8px; }
+    #flow svg { width: 100%; height: auto; display: block; }
+    .stage { cursor: pointer; }
+    .stage .box { transition: stroke-width .2s, filter .2s; }
+    .stage:hover .box, .stage.sel .box { stroke-width: 4; filter: drop-shadow(0 0 12px currentColor); }
+    .dash { stroke-dasharray: 7 7; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -28; } }
+    .hint { text-align: center; color: var(--ink4); font-size: 13px; margin: 2px 0 6px; }
+
+    /* ---- thử một số đo ---- */
+    .tryit { display: grid; grid-template-columns: 320px 1fr; gap: 18px; padding: 20px; }
+    .slider-box label { font-weight: 700; display: block; margin-bottom: 6px; }
+    .big { font-size: 54px; font-weight: 900; line-height: 1; }
+    .big small { font-size: 20px; color: var(--ink3); font-weight: 600; }
+    input[type=range] { width: 100%; accent-color: var(--a1); margin: 14px 0 6px; }
+    .ticks { display: flex; justify-content: space-between; font: 11px "JetBrains Mono"; color: var(--ink4); }
+    .pill { display: inline-block; padding: 3px 12px; border-radius: 999px; font: 700 13px "JetBrains Mono"; border: 1.5px solid currentColor; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .step { border: 1px solid var(--line2); border-radius: 14px; padding: 12px 14px; background: var(--panel-solid); min-width: 0; }
+    .step h4 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+    .step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 12px "JetBrains Mono"; color: var(--panel-solid); flex-shrink: 0; }
+    .step ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--ink2); }
+    .step li { margin: 2px 0; }
+    .step li.off { color: var(--ink4); text-decoration: line-through; }
+    .step li.hot { color: var(--a2); font-weight: 700; }
+
+    /* ---- chi tiết từng chặng ---- */
+    .stages { display: grid; gap: 16px; }
+    .detail { padding: 20px 22px; display: grid; grid-template-columns: 1fr 1.05fr; gap: 22px; border-left: 4px solid var(--c); transition: box-shadow .3s; scroll-margin-top: 20px; }
+    .detail.flash { box-shadow: 0 0 0 2px var(--c), 0 0 30px var(--c); }
+    .detail h3 { margin: 0 0 4px; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    .detail h3 .n { width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: var(--panel-solid); display: grid; place-items: center; font: 800 15px "JetBrains Mono"; }
+    .detail .who { font: 12px "JetBrains Mono"; color: var(--ink3); margin-bottom: 12px; }
+    .io { display: grid; grid-template-columns: 64px 1fr; gap: 6px 12px; font-size: 14px; color: var(--ink2); }
+    .io b { font: 700 11px "JetBrains Mono"; letter-spacing: .08em; color: var(--c); padding-top: 3px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip { font: 500 12px "JetBrains Mono"; padding: 2px 9px; border-radius: 8px; border: 1px solid var(--line2); background: var(--panel-solid); white-space: nowrap; }
+    .chips i { font-style: normal; color: var(--ink4); }
+    pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font: 12.5px/1.6 "JetBrains Mono", monospace; overflow-x: auto; color: var(--ink2); }
+    pre .k { color: var(--a1); } pre .s { color: var(--ok); } pre .v { color: var(--a3); } pre .c { color: var(--ink4); } pre .h { color: var(--a2); font-weight: 700; }
+    .note { font-size: 13px; color: var(--ink3); margin-top: 10px; }
+
+    /* ---- bảng thời gian ---- */
+    .tl { padding: 20px 22px; }
+    .tl-row { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line2); font-size: 14px; }
+    .tl-row:last-child { border: 0; }
+    .tl-row .t { font: 700 13px "JetBrains Mono"; color: var(--a1); }
+    footer { margin-top: 40px; font-size: 12.5px; color: var(--ink4); }
+    footer code { font-family: "JetBrains Mono", monospace; color: var(--ink3); }
+
+    @media (max-width: 980px) {
+      .tryit, .detail { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; }
+      h1 { font-size: 30px; }
+    }
+    /* ---- phần bổ sung: MQTT, hàng đợi, Kafka ---- */
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .nav a { font: 500 12.5px "JetBrains Mono"; color: var(--ink2); text-decoration: none; padding: 4px 11px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel); }
+    .nav a:hover { border-color: var(--a1); color: var(--a1); }
+    h2 { scroll-margin-top: 16px; }
+    .pad { padding: 20px 22px; }
+    .pad svg { width: 100%; height: auto; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+    .cards.four { grid-template-columns: repeat(4, 1fr); }
+    .card { padding: 14px 16px; border: 1px solid var(--line2); border-left: 3px solid var(--c, var(--a1)); border-radius: 14px; background: var(--panel-solid); }
+    .card h4 { margin: 0 0 6px; font-size: 15px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--ink2); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 16px; }
+    table.cmp th, table.cmp td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+    table.cmp th { font: 700 11.5px "JetBrains Mono"; letter-spacing: .06em; color: var(--ink3); }
+    table.cmp td:first-child { font-weight: 700; white-space: nowrap; }
+    table.cmp td { color: var(--ink2); }
+    .ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .ctrl .lbl { font-size: 13px; color: var(--ink3); margin-right: 4px; }
+    .btn { border: 1px solid var(--line2); background: var(--panel-solid); color: var(--ink2); font: 600 13px "Be Vietnam Pro"; padding: 7px 14px; border-radius: 10px; cursor: pointer; }
+    .btn.on { background: var(--a1); border-color: var(--a1); color: var(--panel-solid); }
+    .btn.danger { border-color: var(--a2); color: var(--a2); }
+    .btn.danger.on { background: var(--a2); color: var(--panel-solid); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 10px; }
+    .stat { border-left: 2px solid var(--line2); padding-left: 12px; }
+    .stat .v { font-size: 28px; font-weight: 800; line-height: 1.1; }
+    .stat .d { font-size: 12.5px; color: var(--ink3); }
+    .rcn { transition: opacity .35s; }
+    .sim-msg { font-size: 13.5px; margin: 10px 0 0; min-height: 22px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px; font: 11.5px "JetBrains Mono"; color: var(--ink3); margin-top: 8px; }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--dot); margin-right: 5px; vertical-align: -1px; }
+    .side h3 { margin: 0 0 4px; font-size: 18px; }
+    .side ul { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink2); }
+    .side li { margin: 3px 0; }
+    @media (max-width: 980px) { .cards, .cards.four, .two, .stats { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">FloodSense HCM · luồng dữ liệu</div>
+        <h1>Một số đo mực nước đi từ <em>trạm</em> tới <em>backend</em> như thế nào?</h1>
+        <p class="lead">Trạm đo mực nước, tự phân loại mức ngập, rồi gửi JSON qua MQTT lên ThingsBoard. ThingsBoard lưu lại, chạy
+          rule chain để cảnh báo, còn backend FastAPI đọc số đo qua REST và đẩy cho web theo thời gian thực.</p>
+      </div>
+      <div class="theme-sw">
+        <button data-t="flood" class="on">🌊 Flood</button>
+        <button data-t="paper">📄 Paper</button>
+      </div>
+    </header>
+    <nav class="nav">
+      <a href="#flow">Sơ đồ tổng</a><a href="#s1">Chi tiết từng chặng</a><a href="#why-mqtt">Vì sao MQTT</a><a href="#queue">Hàng đợi &amp; rule engine</a><a href="#root-chain">Root rule chain</a><a href="#provision">Thiết bị tự kết nối</a><a href="#kafka">In-memory vs Kafka</a>
+    </nav>
+
+    <!-- ===================== SƠ ĐỒ TỔNG ===================== -->
+    <div id="flow" class="panel">
+      <svg viewBox="0 0 1280 470" role="img" aria-label="Sơ đồ luồng dữ liệu FloodSense">
+        <defs>
+          <marker id="ar-a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a1)" /></marker>
+          <marker id="ar-vi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--vi)" /></marker>
+          <marker id="ar-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ok)" /></marker>
+          <marker id="ar-a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a3)" /></marker>
+          <marker id="ar-a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a2)" /></marker>
+        </defs>
+
+        <!-- đường nối chính -->
+        <path id="p1" d="M250 200 H330" stroke="var(--a1)" stroke-width="3" fill="none" marker-end="url(#ar-a1)" />
+        <path id="p2" d="M520 200 H600" stroke="var(--vi)" stroke-width="3" fill="none" marker-end="url(#ar-vi)" />
+        <path id="p3" d="M840 200 H920" stroke="var(--ok)" stroke-width="3" fill="none" marker-end="url(#ar-ok)" class="dash" />
+        <path id="p4" d="M1110 200 H1170" stroke="var(--a3)" stroke-width="3" fill="none" marker-end="url(#ar-a3)" class="dash" />
+        <path id="p5" d="M720 290 V360" stroke="var(--a2)" stroke-width="3" fill="none" marker-end="url(#ar-a2)" />
+        <g font-family="JetBrains Mono" font-size="12" text-anchor="middle">
+          <text x="290" y="186" fill="var(--a1)">PUBLISH</text>
+          <text x="290" y="224" fill="var(--ink3)">QoS 1</text>
+          <text x="560" y="186" fill="var(--vi)">transport</text>
+          <text x="560" y="224" fill="var(--ink3)">→ queue</text>
+          <text x="880" y="186" fill="var(--ok)">REST GET</text>
+          <text x="880" y="224" fill="var(--ink3)">mỗi 1 s</text>
+          <text x="1140" y="186" fill="var(--a3)">WS</text>
+          <text x="1140" y="224" fill="var(--ink3)">1 s</text>
+          <text x="736" y="330" fill="var(--a2)" text-anchor="start">mực nước ≥ 50 cm</text>
+        </g>
+
+        <!-- ① trạm -->
+        <g class="stage" data-go="s1" style="color:var(--a1)">
+          <rect class="box" x="30" y="110" width="220" height="180" rx="20" fill="var(--panel-solid)" stroke="var(--a1)" stroke-width="2.5" />
+          <text x="54" y="142" font-family="JetBrains Mono" font-size="13" font-weight="800" fill="var(--a1)">① TRẠM ĐO</text>
+          <text x="140" y="196" text-anchor="middle" font-size="44">📟</text>
+          <text x="140" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">ESP32 / device-sim</text>
+          <text x="140" y="250" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">siêu âm + gáo mưa</text>
+          <text x="140" y="270" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">tự phân loại mức</text>
+        </g>
+        <!-- cảm biến phía trên trạm -->
+        <g font-size="13" text-anchor="middle">
+          <rect x="30" y="20" width="106" height="56" rx="12" fill="var(--a1-bg)" stroke="var(--a1)" stroke-dasharray="4 4" />
+          <text x="83" y="43">📡 siêu âm</text>
+          <text x="83" y="63" font-family="JetBrains Mono" font-size="11" fill="var(--ink3)">khoảng cách d</text>
+          <rect x="144" y="20" width="106" height="56" rx="12" fill="var(--a1-bg)" stroke="var(--a1)" stroke-dasharray="4 4" />
+          <text x="197" y="43">🌧️ gáo mưa</text>
+          <text x="197" y="63" font-family="JetBrains Mono" font-size="11" fill="var(--ink3)">0,2 mm / lần</text>
+          <path d="M83 76 V108 M197 76 V108" stroke="var(--a1)" stroke-width="2" class="dash" marker-end="url(#ar-a1)" />
+        </g>
+
+        <!-- ② MQTT -->
+        <g class="stage" data-go="s2" style="color:var(--vi)">
+          <rect class="box" x="330" y="110" width="190" height="180" rx="20" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2.5" />
+          <text x="352" y="142" font-family="JetBrains Mono" font-size="13" font-weight="800" fill="var(--vi)">② MQTT</text>
+          <text x="425" y="196" text-anchor="middle" font-size="44">📨</text>
+          <text x="425" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">cổng 1883</text>
+          <text x="425" y="250" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="var(--ink3)">v1/devices/me/</text>
+          <text x="425" y="266" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="var(--ink3)">telemetry</text>
+        </g>
+
+        <!-- ③ ThingsBoard -->
+        <g class="stage" data-go="s3" style="color:var(--ok)">
+          <rect class="box" x="600" y="110" width="240" height="180" rx="20" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2.5" />
+          <text x="622" y="142" font-family="JetBrains Mono" font-size="13" font-weight="800" fill="var(--ok)">③ THINGSBOARD</text>
+          <text x="720" y="196" text-anchor="middle" font-size="44">🧠</text>
+          <text x="720" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">Rule Engine</text>
+          <text x="720" y="250" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">lưu timeseries</text>
+          <text x="720" y="270" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">+ rule chain cảnh báo</text>
+        </g>
+        <!-- Postgres phía trên TB -->
+        <g text-anchor="middle">
+          <path d="M720 108 V82" stroke="var(--ok)" stroke-width="2" fill="none" marker-end="url(#ar-ok)" />
+          <ellipse cx="720" cy="34" rx="62" ry="12" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="2" />
+          <path d="M658 34 V70 A62 12 0 0 0 782 70 V34" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="2" />
+          <text x="720" y="62" font-size="13" font-weight="700" fill="var(--ink)">PostgreSQL</text>
+        </g>
+
+        <!-- ④ Backend -->
+        <g class="stage" data-go="s4" style="color:var(--a3)">
+          <rect class="box" x="920" y="110" width="190" height="180" rx="20" fill="var(--panel-solid)" stroke="var(--a3)" stroke-width="2.5" />
+          <text x="942" y="142" font-family="JetBrains Mono" font-size="13" font-weight="800" fill="var(--a3)">④ BACKEND</text>
+          <text x="1015" y="196" text-anchor="middle" font-size="44">⚙️</text>
+          <text x="1015" y="228" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">FastAPI</text>
+          <text x="1015" y="250" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">gộp 50 trạm</text>
+          <text x="1015" y="270" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">đánh dấu OFFLINE</text>
+        </g>
+
+        <!-- web -->
+        <g text-anchor="middle">
+          <rect x="1172" y="140" width="96" height="120" rx="16" fill="var(--panel)" stroke="var(--ink4)" stroke-width="2" stroke-dasharray="5 5" />
+          <text x="1220" y="190" font-size="32">🗺️</text>
+          <text x="1220" y="222" font-size="14" font-weight="700" fill="var(--ink)">Web</text>
+          <text x="1220" y="240" font-family="JetBrains Mono" font-size="11" fill="var(--ink3)">bản đồ</text>
+        </g>
+
+        <!-- nhánh cảnh báo -->
+        <g text-anchor="middle">
+          <rect x="560" y="362" width="320" height="86" rx="16" fill="var(--a2-bg)" stroke="var(--a2)" stroke-width="2" />
+          <text x="720" y="392" font-size="15" font-weight="800" fill="var(--ink)">🚨 Alarm “Critical Flood” → Discord</text>
+          <text x="720" y="414" font-family="JetBrains Mono" font-size="11.5" fill="var(--ink3)">lọc loại tin → lọc ≥ 50 → tạo alarm</text>
+          <text x="720" y="432" font-family="JetBrains Mono" font-size="11.5" fill="var(--ink3)">→ dựng embed → POST webhook</text>
+        </g>
+
+        <!-- ghi chú gói tin -->
+        <g font-size="13">
+          <text x="940" y="350" font-weight="800" fill="var(--ink)">Gói tin đổi dạng qua từng chặng</text>
+          <circle cx="950" cy="375" r="7" fill="var(--a1)" /><text x="966" y="380" fill="var(--ink2)">JSON {ts, values} trên MQTT</text>
+          <circle cx="950" cy="400" r="7" fill="var(--ok)" /><text x="966" y="405" fill="var(--ink2)">bản ghi timeseries trong DB</text>
+          <circle cx="950" cy="425" r="7" fill="var(--a3)" /><text x="966" y="430" fill="var(--ink2)">DashboardData gửi cho web</text>
+        </g>
+
+        <!-- gói tin chạy (SMIL) -->
+        <g>
+          <circle r="8" fill="var(--a1)"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p1" /></animateMotion></circle>
+          <circle r="8" fill="var(--a1)"><animateMotion dur="1.2s" begin=".4s" repeatCount="indefinite"><mpath href="#p2" /></animateMotion></circle>
+          <circle r="8" fill="var(--ok)"><animateMotion dur="1.2s" begin=".8s" repeatCount="indefinite"><mpath href="#p3" /></animateMotion></circle>
+          <circle r="8" fill="var(--a3)"><animateMotion dur="1s" begin="1.2s" repeatCount="indefinite"><mpath href="#p4" /></animateMotion></circle>
+          <circle id="alarmDot" r="8" fill="var(--a2)" opacity="0"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#p5" /></animateMotion></circle>
+        </g>
+      </svg>
+      <div class="hint">Bấm vào một khối để xem chi tiết chặng đó</div>
+    </div>
+
+    <!-- ===================== THỬ MỘT SỐ ĐO ===================== -->
+    <h2>Thử đi theo một số đo</h2>
+    <p>Kéo mực nước để xem cùng một số đo được xử lý ra sao ở từng chặng.</p>
+    <div class="panel tryit">
+      <div class="slider-box">
+        <label for="lvl">Mực nước tại trạm</label>
+        <div class="big"><span id="lvlNum">55</span><small> cm</small></div>
+        <input id="lvl" type="range" min="0" max="80" value="55">
+        <div class="ticks"><span>0</span><span>20</span><span>35</span><span>50</span><span>80</span></div>
+        <p style="margin:16px 0 6px">Mức trạm tự phân loại: <span id="lvlPill" class="pill">CRITICAL</span></p>
+        <p style="margin:0;font-size:13px;color:var(--ink3)">Ngưỡng 20 / 35 / 50 cm, hạ mức trễ 2 cm.<br>Trạm treo cao h = 200 cm, nên khoảng cách đo được là
+          d = 200 − H.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><h4><span class="n" style="background:var(--a1)">1</span>Trạm</h4><ul id="o1"></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--vi)">2</span>MQTT</h4><ul id="o2"></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--ok)">3</span>ThingsBoard</h4><ul id="o3"></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--a3)">4</span>Backend</h4><ul id="o4"></ul></div>
+      </div>
+    </div>
+
+    <!-- ===================== CHI TIẾT ===================== -->
+    <h2>Chi tiết từng chặng</h2>
+    <p>Topic, key và endpoint đều lấy từ code của repo.</p>
+    <div class="stages">
+
+      <section id="s1" class="panel detail" style="--c:var(--a1)">
+        <div>
+          <h3><span class="n">1</span>Trạm đo: từ cảm biến tới gói JSON</h3>
+          <div class="who">core/ · firmware/ · device-sim/src/device/telemetry_json.cpp</div>
+          <div class="io">
+            <b>VÀO</b><span>Thời gian vang của cảm biến siêu âm → khoảng cách <b class="mono" style="all:unset;font-family:JetBrains Mono">d</b>; số lần lật của gáo mưa.</span>
+            <b>XỬ LÝ</b>
+            <div class="chips">
+              <span class="chip">đo d</span><i>→</i><span class="chip">trung vị 5 mẫu</span><i>→</i><span class="chip">H = 200 − d</span><i>→</i><span class="chip">phân loại mức</span><i>→</i><span class="chip">đèn · còi · LCD</span><i>→</i><span class="chip">đóng gói JSON</span>
+            </div>
+            <b>RA</b><span>Gói telemetry. Nhịp gửi theo mức: SAFE 30 s, ALERT 10 s, WARNING 5 s, CRITICAL 2 s. Đổi mức là gửi ngay.</span>
+          </div>
+          <p class="note">Đọc lỗi 5 lần liên tiếp thì trạm gửi <span class="mono">SENSOR_FAULT</span>. Khi mất mạng, đèn và còi vẫn
+            chạy tại chỗ; số đo được giữ lại kèm thời điểm và gửi bù khi có mạng.</p>
+        </div>
+<pre id="payload"></pre>
+      </section>
+
+      <section id="s2" class="panel detail" style="--c:var(--vi)">
+        <div>
+          <h3><span class="n">2</span>MQTT: đường truyền từ trạm lên ThingsBoard</h3>
+          <div class="who">device-sim/src/device/tb_device.cpp · ThingsBoard MQTT transport, cổng 1883</div>
+          <div class="io">
+            <b>VÀO</b><span>Gói JSON từ trạm.</span>
+            <b>XỬ LÝ</b><span>Trạm kết nối với <i>username = access token</i>, rồi publish QoS 1. Broker trả PUBACK; nếu không có PUBACK, trạm
+              kết nối lại và gửi lại.</span>
+            <b>RA</b><span>ThingsBoard biết gói thuộc thiết bị nào nhờ token, không cần ghi tên thiết bị trong topic.</span>
+          </div>
+          <p class="note">Lần đầu bật nguồn chưa có token: trạm kết nối với username <span class="mono">provision</span>, gửi khóa chung
+            của dự án lên <span class="mono">/provision/request</span> và nhận token riêng ở <span class="mono">/provision/response</span>.
+            Token được lưu lại cho các lần sau.</p>
+        </div>
+<pre><span class="c"># các topic trạm dùng</span>
+<span class="k">PUB</span>  v1/devices/me/telemetry        <span class="c">← số đo, QoS 1</span>
+<span class="k">PUB</span>  v1/devices/me/attributes       <span class="c">← firmware, tọa độ, h lắp đặt</span>
+<span class="k">SUB</span>  v1/devices/me/attributes       <span class="c">→ đổi ngưỡng alert/warning/critical_cm</span>
+<span class="k">SUB</span>  v1/devices/me/rpc/request/+    <span class="c">→ getStatus, muteSiren, testSiren</span>
+<span class="k">PUB</span>  v1/devices/me/rpc/response/{id}
+
+<span class="c"># chỉ chạy lần đầu</span>
+<span class="k">PUB</span>  /provision/request   {<span class="s">"provisionDeviceKey"</span>, <span class="s">"provisionDeviceSecret"</span>, ...}
+<span class="k">SUB</span>  /provision/response  {<span class="s">"status"</span>:<span class="s">"SUCCESS"</span>, <span class="s">"credentialsValue"</span>:<span class="s">"&lt;token&gt;"</span>}</pre>
+      </section>
+
+      <section id="s3" class="panel detail" style="--c:var(--ok)">
+        <div>
+          <h3><span class="n">3</span>ThingsBoard: lưu lại và chạy rule chain</h3>
+          <div class="who">docker-compose.yml (tb-postgres 3.9.1, queue in-memory) · rule-chains/tb_flood_discord_alarm_rule_chain.json</div>
+          <div class="io">
+            <b>VÀO</b><span>Tin <span class="mono">POST_TELEMETRY_REQUEST</span> từ MQTT transport, đi qua hàng đợi nội bộ (bản chạy local dùng in-memory, không cần Kafka).</span>
+            <b>XỬ LÝ</b><span>Root rule chain lưu số đo thành timeseries trong PostgreSQL, rồi chuyển tin cho rule chain cảnh báo ngập.</span>
+            <b>RA</b><span>Dữ liệu sẵn sàng cho REST API. Nếu mực nước ≥ 50 cm thì tạo alarm và gửi tin vào Discord.</span>
+          </div>
+          <div class="chips" style="margin-top:14px">
+            <span class="chip">Check Post Telemetry</span><i>→</i>
+            <span class="chip">Filter Critical (≥ 50 cm)</span><i>→ True →</i>
+            <span class="chip">Create Critical Flood Alarm</span><i>→ Created →</i>
+            <span class="chip">Format Discord Embed</span><i>→</i>
+            <span class="chip">Send Discord Webhook</span>
+          </div>
+          <p class="note">Nhánh tạo alarm chỉ đi tiếp khi alarm <b>mới được tạo</b>, nên trạm gửi 2 s một lần vẫn không làm Discord bị spam.</p>
+        </div>
+<pre><span class="c">// node "Filter Critical Flood" (TbJsFilterNode)</span>
+<span class="k">return</span> msg.water_level_cm >= <span class="v">50</span>;
+
+<span class="c">// bản ghi timeseries sau khi lưu (mỗi key một dòng)</span>
+entity  = DEVICE &lt;id trạm&gt;
+key     = <span class="s">water_level_cm</span>   ts = <span class="v">1762329600000</span>   value = <span class="v">55.0</span>
+key     = <span class="s">rainfall_mm</span>      ts = <span class="v">1762329600000</span>   value = <span class="v">48.2</span>
+key     = <span class="s">status</span>           ts = <span class="v">1762329600000</span>   value = <span class="s">"CRITICAL"</span></pre>
+      </section>
+
+      <section id="s4" class="panel detail" style="--c:var(--a3)">
+        <div>
+          <h3><span class="n">4</span>Backend FastAPI: đọc, gộp và phát cho web</h3>
+          <div class="who">backend/app/main.py · backend/app/services/thingsboard_service.py</div>
+          <div class="io">
+            <b>VÀO</b><span>REST API của ThingsBoard. Backend đăng nhập bằng tài khoản tenant và giữ JWT 5 phút.</span>
+            <b>XỬ LÝ</b>
+            <div class="chips">
+              <span class="chip">login → JWT</span><i>→</i><span class="chip">liệt kê thiết bị</span><i>→</i><span class="chip">lấy số đo mới nhất</span><i>→</i><span class="chip">ghép với stations.json</span><i>→</i><span class="chip">phân loại lại</span><i>→</i><span class="chip">&gt; 2 phút = OFFLINE</span>
+            </div>
+            <b>RA</b><span><span class="mono">GET /api/v1/dashboard</span> cho lần tải đầu, <span class="mono">WS /ws/live</span> đẩy bản mới mỗi giây.</span>
+          </div>
+          <p class="note">Một ảnh chụp (snapshot) được cache 1 s và dùng chung cho cả REST lẫn WebSocket, nên dù có nhiều tab web mở thì
+            ThingsBoard cũng chỉ bị đọc khoảng một lần mỗi giây.</p>
+        </div>
+<pre><span class="c"># backend → ThingsBoard</span>
+<span class="k">POST</span> /api/auth/login
+<span class="k">GET</span>  /api/tenant/devices?pageSize=100&amp;page=0
+<span class="k">GET</span>  /api/plugins/telemetry/DEVICE/{id}/values/timeseries
+       ?keys=device_id,water_level_cm,rainfall_mm
+
+<span class="c"># backend → web (mỗi giây qua /ws/live)</span>
+{
+  <span class="s">"timestamp"</span>: <span class="s">"2026-11-10 14:00:01"</span>,
+  <span class="s">"summary"</span>:   { ... tổng hợp toàn thành phố ... },
+  <span class="s">"devices"</span>: [{
+    <span class="s">"device_id"</span>: <span class="s">"VN-HCM-001"</span>, <span class="s">"water_level_cm"</span>: <span class="v">55.0</span>,
+    <span class="s">"rainfall_mm"</span>: <span class="v">48.2</span>, <span class="s">"status"</span>: <span class="h">"CRITICAL"</span>,
+    <span class="s">"updated_at"</span>: <span class="s">"2026-11-10 14:00:00"</span>, ...
+  }],
+  <span class="s">"errors"</span>: {}
+}</pre>
+      </section>
+    </div>
+
+    <!-- ===================== MQTT vs HTTP ===================== -->
+    <h2 id="why-mqtt">Vì sao dùng MQTT mà không gọi thẳng HTTP API?</h2>
+    <p>ThingsBoard có cả hai cổng: MQTT <span class="mono">v1/devices/me/telemetry</span> và HTTP <span class="mono">POST /api/v1/&lt;token&gt;/telemetry</span>. Dự án chọn MQTT.</p>
+    <div class="panel pad">
+      <table class="cmp">
+        <thead><tr><th>TIÊU CHÍ</th><th style="color:var(--vi)">MQTT (ĐANG DÙNG)</th><th>HTTP API</th></tr></thead>
+        <tbody>
+          <tr><td>Kết nối</td><td>Mở một kết nối TCP và giữ suốt; mỗi lần gửi chỉ là một gói PUBLISH.</td><td>Mỗi lần gửi là một request mới, kèm header và token lặp lại.</td></tr>
+          <tr><td>Phần đầu gói</td><td>Header cố định 2 byte cộng tên topic.</td><td>Vài trăm byte header HTTP mỗi lần.</td></tr>
+          <tr><td>Server → trạm</td><td>Trạm đã subscribe <span class="mono">rpc/request/+</span> và <span class="mono">attributes</span>, ThingsBoard đẩy lệnh xuống ngay.</td><td>Trạm nằm sau NAT, server không gọi vào được; trạm phải hỏi định kỳ (polling).</td></tr>
+          <tr><td>Xác nhận đã nhận</td><td>QoS 1: broker trả PUBACK; không có PUBACK thì trạm gửi lại.</td><td>Mã 200; logic gửi lại phải tự viết.</td></tr>
+          <tr><td>Biết trạm mất mạng</td><td>Keepalive: quá hạn không có ping là biết trạm rớt.</td><td>Chỉ đoán được khi trạm thôi gửi một lúc.</td></tr>
+          <tr><td>Hợp với</td><td>Trạm cắm điện, gửi dày, cần nhận lệnh.</td><td>Thiết bị chạy pin, ngủ sâu, vài giờ gửi một lần.</td></tr>
+        </tbody>
+      </table>
+      <div class="cards">
+        <div class="card" style="--c:var(--vi)"><h4>1 · Điều khiển hai chiều</h4><p>Web gửi <span class="mono">muteSiren</span>, <span class="mono">testSiren</span>, <span class="mono">getStatus</span> hay đổi ngưỡng <span class="mono">alert_cm / warning_cm / critical_cm</span>; trạm nhận ngay trên kết nối đang mở.</p></div>
+        <div class="card" style="--c:var(--a2)"><h4>2 · Gửi dày khi ngập</h4><p>Ở CRITICAL mỗi trạm gửi 2 s một lần. 50 trạm là khoảng 25 tin/s; với MQTT đó chỉ là 25 gói nhỏ trên 50 kết nối có sẵn.</p></div>
+        <div class="card" style="--c:var(--a3)"><h4>3 · Mạng ngoài đường chập chờn</h4><p>QoS 1 cùng keepalive giúp trạm biết gói nào chưa tới để gửi lại, và giúp hệ thống biết trạm nào đang rớt mạng.</p></div>
+      </div>
+      <p class="note">Ví von: HTTP giống gửi từng lá thư, mỗi lá ghi lại đủ địa chỉ; MQTT giống gọi điện rồi giữ máy, hai bên nói lúc nào cũng được.
+        MQTT chỉ là đường truyền: nó không lưu, không lọc, không cảnh báo. Mọi xử lý nằm ở ThingsBoard phía sau.</p>
+    </div>
+
+    <!-- ===================== HÀNG ĐỢI + RULE ENGINE ===================== -->
+    <h2 id="queue">Bên trong ThingsBoard: transport → hàng đợi → rule engine</h2>
+    <p>Phần nhận gói MQTT (transport) không tự xử lý. Nó bỏ tin vào hàng đợi, trả PUBACK cho trạm, rồi rule engine lấy ra xử lý theo nhịp của mình.</p>
+    <div class="panel pad">
+      <div class="ctrl">
+        <span class="lbl">Tình huống:</span>
+        <button class="btn on" id="mDry">☀️ Trời khô</button>
+        <button class="btn" id="mStorm">⛈️ Mưa lớn (đợt tăng 6 s)</button>
+        <span style="flex:1"></span>
+        <button class="btn danger" id="mNoQ">Bỏ hàng đợi</button>
+      </div>
+      <svg id="qsim" viewBox="0 0 1240 210" font-family="Be Vietnam Pro" role="img" aria-label="Mô phỏng hàng đợi">
+        <defs>
+          <marker id="q-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ink3)" /></marker>
+        </defs>
+        <g id="qTrans">
+          <rect x="10" y="50" width="190" height="110" rx="14" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" />
+          <text x="105" y="82" text-anchor="middle" font-weight="700" font-size="16" fill="var(--ink)">MQTT transport</text>
+          <text x="105" y="104" text-anchor="middle" font-size="12.5" fill="var(--ink3)">nhận gói, trả PUBACK</text>
+          <text id="qBlocked" x="105" y="138" text-anchor="middle" font-size="13" font-weight="700" fill="var(--a2)"></text>
+        </g>
+        <path d="M200 105 L240 105" stroke="var(--ink3)" stroke-width="2" marker-end="url(#q-ar)" />
+        <g id="qBox">
+          <rect x="246" y="62" width="644" height="86" rx="12" fill="none" stroke="var(--line2)" stroke-dasharray="6 5" />
+          <text x="256" y="52" font-size="12.5" fill="var(--ink3)" font-family="JetBrains Mono">hàng đợi (in-memory) · tin mới vào bên trái, rule engine lấy bên phải</text>
+          <g id="qSlots"></g>
+          <text id="qMore" x="568" y="178" text-anchor="middle" font-size="13" font-weight="700" fill="var(--a3)"></text>
+        </g>
+        <path id="qArr2" d="M890 105 L930 105" stroke="var(--ink3)" stroke-width="2" marker-end="url(#q-ar)" />
+        <rect id="qEng" x="936" y="50" width="180" height="110" rx="14" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" />
+        <text x="1026" y="82" text-anchor="middle" font-weight="700" font-size="16" fill="var(--ink)">Rule engine</text>
+        <text id="qNow" x="1026" y="106" text-anchor="middle" font-size="12.5" fill="var(--ink3)">rảnh</text>
+        <rect x="956" y="124" width="140" height="8" rx="4" fill="var(--line2)" />
+        <rect id="qProg" x="956" y="124" width="0" height="8" rx="4" fill="var(--ok)" />
+        <path d="M1116 90 L1150 70" stroke="var(--ink3)" stroke-width="2" marker-end="url(#q-ar)" />
+        <path d="M1116 125 L1150 145" stroke="var(--ink3)" stroke-width="2" marker-end="url(#q-ar)" />
+        <text x="1158" y="70" font-size="13" font-weight="600" fill="var(--a1)">DB</text>
+        <text id="qDisc" x="1158" y="152" font-size="13" font-weight="600" fill="var(--a2)">Discord</text>
+      </svg>
+      <div class="legend">
+        <span style="--dot:var(--a1)">tin bình thường (lưu DB, ~0,3 s)</span>
+        <span style="--dot:var(--a2)">tin CRITICAL (lưu DB + gọi Discord, ~0,9 s)</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="stIn">0</div><div class="d">tin/s đang đổ vào</div></div>
+        <div class="stat"><div class="v" id="stQ">0</div><div class="d">tin đang chờ trong hàng đợi</div></div>
+        <div class="stat"><div class="v" id="stDone">0</div><div class="d">tin rule engine đã xử lý</div></div>
+        <div class="stat"><div class="v" id="stWait" style="color:var(--a2)">0</div><div class="d">trạm đang treo chờ PUBACK</div></div>
+      </div>
+      <p class="sim-msg" id="qMsg"></p>
+      <p class="note" style="margin-top:6px">Mô phỏng minh họa, tốc độ đã thu nhỏ để nhìn được bằng mắt; không phải số đo thật của ThingsBoard.</p>
+
+      <div class="cards">
+        <div class="card" style="--c:var(--vi)"><h4>Tách nhận khỏi xử lý</h4><p>Transport chỉ việc nhận và xếp hàng nên trả PUBACK rất nhanh. Rule engine chậm (ví dụ chờ Discord) cũng không làm trạm phải chờ.</p></div>
+        <div class="card" style="--c:var(--a3)"><h4>Chứa đợt tăng đột biến</h4><p>Mưa lớn làm nhiều trạm cùng chuyển sang gửi 2 s một lần. Hàng đợi giữ phần dư, rule engine làm dần cho hết, không tin nào bị từ chối.</p></div>
+        <div class="card" style="--c:var(--ok)"><h4>Thử lại khi lỗi</h4><p>Tin chỉ được xác nhận (ack) với hàng đợi khi rule chain chạy xong. Lỗi giữa chừng thì tin còn đó để chạy lại theo chiến lược retry.</p></div>
+      </div>
+    </div>
+
+    <h3 style="margin:28px 0 6px;font-size:18px">Tin "vào rule engine" nghĩa là gì?</h3>
+    <p style="color:var(--ink3);margin:0 0 14px">Rule engine lấy tin khỏi hàng đợi, gói thành một <span class="mono">TbMsg</span>, rồi cho tin chạy qua các node trong rule chain. Mỗi node làm một việc và trả về một nhãn quan hệ (Success, True, False, Created…); nhãn đó quyết định node kế tiếp.</p>
+    <div class="two">
+      <div class="panel pad">
+<pre style="margin:0"><span class="c">// TbMsg: dạng tin bên trong rule engine</span>
+{
+  <span class="s">"type"</span>: <span class="s">"POST_TELEMETRY_REQUEST"</span>,
+  <span class="s">"originator"</span>: <span class="s">"DEVICE / VN-HCM-001"</span>,
+  <span class="s">"metadata"</span>: {
+    <span class="s">"deviceName"</span>: <span class="s">"VN-HCM-001"</span>,
+    <span class="s">"deviceType"</span>: <span class="s">"default"</span>,
+    <span class="s">"ts"</span>: <span class="s">"1762329600000"</span>
+  },
+  <span class="s">"data"</span>: { <span class="s">"water_level_cm"</span>: <span class="v" id="tbmH">52.0</span>, <span class="s">"status"</span>: <span class="s" id="tbmS">"CRITICAL"</span>, <span class="c">…</span> }
+}</pre>
+      </div>
+      <div class="panel pad side">
+        <h3>Tin đi qua rule chain thế nào</h3>
+        <ul>
+          <li><b>Root chain</b>: Message Type Switch xem <span class="mono">type</span>; tin telemetry đi nhánh <i>Post telemetry</i> tới Save Timeseries để lưu vào PostgreSQL.</li>
+          <li><b>Chain cảnh báo ngập</b>: Check Post Telemetry → Filter Critical Flood (≥ 50 cm) chạy một đoạn JS trên <span class="mono">data</span>.</li>
+          <li><b>True</b>: tạo alarm Critical Flood → định dạng embed → gọi webhook Discord.</li>
+          <li><b>False</b>: dừng nhánh. Số đo vẫn đã được lưu, chỉ không cảnh báo.</li>
+          <li>Chạy xong thì ack tin với hàng đợi; tin mới được xóa khỏi hàng.</li>
+        </ul>
+        <p class="note">Kéo thanh trượt "Thử một số đo" ở trên để xem nhánh nào sáng.</p>
+      </div>
+    </div>
+    <div class="panel pad" style="margin-top:16px">
+      <svg viewBox="0 0 1240 300" font-family="Be Vietnam Pro" role="img" aria-label="Rule chain">
+        <defs>
+          <marker id="rc-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ink3)" /></marker>
+          <marker id="rc-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ok)" /></marker>
+          <marker id="rc-a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a2)" /></marker>
+        </defs>
+        <rect x="8" y="14" width="660" height="108" rx="14" fill="none" stroke="var(--line2)" stroke-dasharray="6 5" />
+        <text x="22" y="34" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">ROOT RULE CHAIN</text>
+        <rect x="690" y="14" width="542" height="278" rx="14" fill="none" stroke="var(--line2)" stroke-dasharray="6 5" />
+        <text x="704" y="34" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">CHAIN CẢNH BÁO NGẬP</text>
+        <g font-size="14" font-weight="600" fill="var(--ink)" text-anchor="middle">
+          <rect x="24" y="48" width="170" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="109" y="72">Tin từ hàng đợi</text><text x="109" y="92" font-size="11.5" font-weight="400" fill="var(--ink3)">TbMsg</text>
+          <rect x="250" y="48" width="170" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ink3)" stroke-width="1.5" /><text x="335" y="72">Message Type</text><text x="335" y="92" font-size="11.5" font-weight="400" fill="var(--ink3)">Switch</text>
+          <rect x="476" y="48" width="170" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a1)" stroke-width="2" /><text x="561" y="72">Save Timeseries</text><text x="561" y="92" font-size="11.5" font-weight="400" fill="var(--ink3)">→ PostgreSQL</text>
+          <rect x="710" y="48" width="200" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ink3)" stroke-width="1.5" /><text x="810" y="72">Check Post Telemetry</text><text x="810" y="92" font-size="11.5" font-weight="400" fill="var(--ink3)">msg type filter</text>
+          <rect x="1000" y="48" width="214" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a3)" stroke-width="2" /><text x="1107" y="72">Filter Critical Flood</text><text id="rcVal" x="1107" y="92" font-size="11.5" font-weight="400" fill="var(--ink3)">JS: water_level_cm ≥ 50</text>
+          <g class="rcn rc-false">
+            <rect x="1000" y="170" width="214" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" /><text x="1107" y="194">Dừng nhánh</text><text x="1107" y="214" font-size="11.5" font-weight="400" fill="var(--ink3)">đã lưu, không cảnh báo</text>
+          </g>
+          <g class="rcn rc-true">
+            <rect x="710" y="170" width="200" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a2)" stroke-width="2" /><text x="810" y="194">Create Alarm</text><text x="810" y="214" font-size="11.5" font-weight="400" fill="var(--ink3)">Critical Flood</text>
+            <rect x="476" y="170" width="170" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a2)" stroke-width="2" /><text x="561" y="194">Format Embed</text><text x="561" y="214" font-size="11.5" font-weight="400" fill="var(--ink3)">transform script</text>
+            <rect x="250" y="170" width="170" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a2)" stroke-width="2" /><text x="335" y="194">Send Discord</text><text x="335" y="214" font-size="11.5" font-weight="400" fill="var(--ink3)">REST API call</text>
+          </g>
+          <rect x="24" y="236" width="170" height="50" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="5 4" /><text x="109" y="258">Ack hàng đợi</text><text x="109" y="276" font-size="11.5" font-weight="400" fill="var(--ink3)">xóa tin khỏi hàng</text>
+        </g>
+        <g fill="none" stroke-width="2">
+          <path d="M194 76 L246 76" stroke="var(--ink3)" marker-end="url(#rc-ar)" />
+          <path d="M420 76 L472 76" stroke="var(--ink3)" marker-end="url(#rc-ar)" />
+          <path d="M646 76 L706 76" stroke="var(--ink3)" marker-end="url(#rc-ar)" />
+          <path d="M910 76 L996 76" stroke="var(--ink3)" marker-end="url(#rc-ar)" />
+          <path class="rcn rc-false" d="M1107 104 L1107 166" stroke="var(--ok)" marker-end="url(#rc-ok)" />
+          <path class="rcn rc-true" d="M1030 104 L1030 140 L810 140 L810 166" stroke="var(--a2)" marker-end="url(#rc-a2)" />
+          <path class="rcn rc-true" d="M710 198 L650 198" stroke="var(--a2)" marker-end="url(#rc-a2)" />
+          <path class="rcn rc-true" d="M476 198 L424 198" stroke="var(--a2)" marker-end="url(#rc-a2)" />
+          <path class="rcn rc-true" d="M250 198 L109 198 L109 232" stroke="var(--a2)" marker-end="url(#rc-a2)" />
+          <path class="rcn rc-false" d="M1107 226 L1107 262 L198 262" stroke="var(--ok)" stroke-dasharray="5 4" marker-end="url(#rc-ok)" />
+        </g>
+        <g font-family="JetBrains Mono" font-size="11.5" fill="var(--ink3)" text-anchor="middle">
+          <text x="220" y="68">Post telemetry</text>
+          <text x="446" y="68">Success</text>
+          <text x="676" y="68">Success</text>
+          <text x="953" y="68">True</text>
+          <text class="rcn rc-true" x="920" y="134" fill="var(--a2)" font-weight="700">True</text>
+          <text class="rcn rc-false" x="1140" y="140" fill="var(--ok)" font-weight="700">False</text>
+          <text class="rcn rc-true" x="680" y="190">Created</text>
+          <text class="rcn rc-true" x="450" y="190">Success</text>
+          <text class="rcn rc-true" x="180" y="190">Success</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- ===================== ROOT RULE CHAIN ===================== -->
+    <h2 id="root-chain">Root Rule Chain: cửa vào của mọi tin</h2>
+    <p>Mọi tin của thiết bị thuộc profile <span class="mono">flood-sense</span> đều vào <b>Root Rule Chain</b> trước, vì đây là default rule chain của profile.
+      Root lưu dữ liệu, rồi mới chuyển tin telemetry sang chain cảnh báo ngập. Nhờ vậy số đo luôn được lưu dù bước cảnh báo có lỗi.</p>
+    <div class="panel pad">
+      <svg viewBox="0 0 1240 400" font-family="Be Vietnam Pro" role="img" aria-label="Sơ đồ Root Rule Chain">
+        <defs>
+          <marker id="rt-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ink3)" /></marker>
+          <marker id="rt-a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a2)" /></marker>
+        </defs>
+        <g font-size="14" font-weight="600" fill="var(--ink)" text-anchor="middle">
+          <rect x="10" y="166" width="150" height="62" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="85" y="192">Tin vào</text><text x="85" y="212" font-size="11.5" font-weight="400" fill="var(--ink3)">từ hàng đợi</text>
+          <rect x="200" y="166" width="170" height="62" rx="12" fill="var(--panel-solid)" stroke="var(--ink3)" stroke-width="1.5" /><text x="285" y="192">Device Profile</text><text x="285" y="212" font-size="11.5" font-weight="400" fill="var(--ink3)">alarm rules của profile</text>
+          <rect x="410" y="166" width="170" height="62" rx="12" fill="var(--panel-solid)" stroke="var(--a3)" stroke-width="2" /><text x="495" y="192">Message Type</text><text x="495" y="212" font-size="11.5" font-weight="400" fill="var(--ink3)">Switch</text>
+
+          <rect x="760" y="16" width="190" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a1)" stroke-width="2" /><text x="855" y="40">Save Timeseries</text><text x="855" y="58" font-size="11.5" font-weight="400" fill="var(--ink3)">→ PostgreSQL</text>
+          <rect x="1000" y="16" width="230" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--a2)" stroke-width="2" /><text x="1115" y="40">Flood Discord Alert</text><text x="1115" y="58" font-size="11.5" font-weight="400" fill="var(--ink3)">rule chain node</text>
+          <rect x="760" y="96" width="190" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" /><text x="855" y="120">Save Attributes</text><text x="855" y="138" font-size="11.5" font-weight="400" fill="var(--ink3)">client scope</text>
+          <rect x="760" y="176" width="190" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="855" y="200">RPC Call Request</text><text x="855" y="218" font-size="11.5" font-weight="400" fill="var(--ink3)">đẩy lệnh xuống trạm</text>
+          <rect x="760" y="256" width="190" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ink4)" stroke-width="1.5" /><text x="855" y="280">Log RPC from Device</text><text x="855" y="298" font-size="11.5" font-weight="400" fill="var(--ink3)">chỉ ghi log</text>
+          <rect x="760" y="336" width="190" height="56" rx="12" fill="var(--panel-solid)" stroke="var(--ink4)" stroke-width="1.5" /><text x="855" y="360">Log Other</text><text x="855" y="378" font-size="11.5" font-weight="400" fill="var(--ink3)">loại tin khác</text>
+        </g>
+        <g fill="none" stroke-width="2">
+          <path d="M160 197 L196 197" stroke="var(--ink3)" marker-end="url(#rt-ar)" />
+          <path d="M370 197 L406 197" stroke="var(--ink3)" marker-end="url(#rt-ar)" />
+          <path d="M580 197 L600 197" stroke="var(--ink3)" />
+          <path d="M600 44 L600 364" stroke="var(--ink3)" />
+          <path d="M600 44 L756 44" stroke="var(--a1)" marker-end="url(#rt-ar)" />
+          <path d="M600 124 L756 124" stroke="var(--ok)" marker-end="url(#rt-ar)" />
+          <path d="M600 204 L756 204" stroke="var(--vi)" marker-end="url(#rt-ar)" />
+          <path d="M600 284 L756 284" stroke="var(--ink4)" marker-end="url(#rt-ar)" />
+          <path d="M600 364 L756 364" stroke="var(--ink4)" marker-end="url(#rt-ar)" />
+          <path d="M950 44 L996 44" stroke="var(--a2)" stroke-width="2.5" marker-end="url(#rt-a2)" />
+        </g>
+        <g font-family="JetBrains Mono" font-size="10.5" fill="var(--ink3)">
+          <text x="374" y="186">Success</text>
+          <text x="606" y="36">Post telemetry</text>
+          <text x="606" y="116">Post attributes</text>
+          <text x="606" y="196">RPC Request to Device</text>
+          <text x="606" y="276">RPC Request from Device</text>
+          <text x="606" y="356">Other</text>
+          <text x="953" y="34" fill="var(--a2)" font-weight="700">Success</text>
+        </g>
+      </svg>
+      <p class="note">Mũi tên đỏ là đoạn dự án thêm vào Root mặc định của ThingsBoard: chỉ khi Save Timeseries báo <span class="mono">Success</span> thì tin mới sang chain cảnh báo.</p>
+
+      <div class="steps" style="margin-top:16px">
+        <div class="step"><h4><span class="n" style="background:var(--vi)">1</span>Device Profile</h4>
+          <ul><li>Gắn tin với profile <span class="mono">flood-sense</span>.</li><li>Chạy alarm rules khai báo trong profile (hiện chưa dùng).</li><li>Đi tiếp bằng nhãn <span class="mono">Success</span>.</li></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--a3)">2</span>Message Type Switch</h4>
+          <ul><li>Đọc <span class="mono">msg.type</span>.</li><li>Tên nhãn ra chính là loại tin: Post telemetry, Post attributes, RPC…</li></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--a1)">3</span>Lưu dữ liệu</h4>
+          <ul><li>Telemetry → Save Timeseries (mỗi key một dòng).</li><li>Thuộc tính trạm (tọa độ, quận, firmware) → Save Attributes.</li></ul></div>
+        <div class="step"><h4><span class="n" style="background:var(--a2)">4</span>Sang chain cảnh báo</h4>
+          <ul><li>Rule chain node chuyển tin sang <b>HCM Flood Discord Alert</b>.</li><li>Ở đó: lọc ≥ 50 cm → tạo alarm → Discord (sơ đồ ở trên).</li></ul></div>
+      </div>
+
+      <div class="cards">
+        <div class="card" style="--c:var(--a2)"><h4>Vì sao không đặt chain cảnh báo làm default?</h4><p>Chain cảnh báo không có Save Timeseries. Nếu profile trỏ thẳng vào nó, số đo sẽ không được lưu, backend và web không đọc được gì. Nên Root vẫn là cửa vào, chain cảnh báo chỉ là một nhánh con.</p></div>
+        <div class="card" style="--c:var(--a3)"><h4>Nhãn quan hệ phải khớp loại node</h4><p>Node lọc chỉ trả <span class="mono">True</span>/<span class="mono">False</span>; node lưu và node biến đổi trả <span class="mono">Success</span>/<span class="mono">Failure</span>; Create Alarm trả <span class="mono">Created</span>/<span class="mono">Updated</span>. Nối sai nhãn thì tin dừng im lặng, không báo lỗi.</p></div>
+        <div class="card" style="--c:var(--ok)"><h4>Cách soi tin đi đâu</h4><p>Bật Debug cho node (ThingsBoard 3.9 tự tắt sau 15 phút) rồi xem tab Events: mỗi tin vào/ra node kèm nhãn quan hệ. Hai lỗi đã sửa nhờ cách này: <span class="mono">messageNames</span> → <span class="mono">messageTypes</span>, và nhãn <span class="mono">Success</span> → <span class="mono">True</span> sau node lọc.</p></div>
+      </div>
+    </div>
+
+    <!-- ===================== THIẾT BỊ TỰ KẾT NỐI ===================== -->
+    <h2 id="provision">Thiết bị tự kết nối tới ThingsBoard để được quản lý</h2>
+    <p>Không ai phải tạo 50 thiết bị bằng tay. Trạm mới chỉ cần biết <b>provision key/secret</b> của profile; lần đầu nó tự xin ThingsBoard tạo thiết bị và cấp token,
+      những lần sau dùng lại token đó. Mã nằm ở <span class="mono">device-sim/src/device/tb_device.cpp</span>.</p>
+    <div class="panel pad">
+      <svg viewBox="0 0 1240 520" font-family="Be Vietnam Pro" role="img" aria-label="Trình tự provisioning và kết nối">
+        <defs>
+          <marker id="pv-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--a1)" /></marker>
+          <marker id="pv-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ok)" /></marker>
+        </defs>
+        <g text-anchor="middle" font-weight="700" font-size="15" fill="var(--ink)">
+          <rect x="60" y="10" width="220" height="44" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="170" y="38">Trạm VN-HCM-001</text>
+          <rect x="960" y="10" width="220" height="44" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" /><text x="1070" y="38">ThingsBoard :1883</text>
+        </g>
+        <path d="M170 54 L170 510" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 5" />
+        <path d="M1070 54 L1070 510" stroke="var(--line2)" stroke-width="2" stroke-dasharray="4 5" />
+
+        <rect x="186" y="66" width="868" height="184" rx="10" fill="var(--a3-bg)" />
+        <text x="196" y="84" font-family="JetBrains Mono" font-size="11.5" font-weight="700" fill="var(--a3)">GIAI ĐOẠN 1 · PROVISIONING (chỉ khi chưa có file .sim-state/VN-HCM-001.token)</text>
+        <rect x="186" y="262" width="868" height="248" rx="10" fill="var(--a1-bg)" />
+        <text x="196" y="280" font-family="JetBrains Mono" font-size="11.5" font-weight="700" fill="var(--a1)">GIAI ĐOẠN 2 · KẾT NỐI BẰNG TOKEN (mỗi lần khởi động / kết nối lại)</text>
+
+        <g fill="none" stroke-width="2">
+          <path d="M172 110 L1066 110" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M172 150 L1066 150" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M172 190 L1066 190" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M1068 232 L174 232" stroke="var(--ok)" marker-end="url(#pv-l)" />
+          <path d="M172 306 L1066 306" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M172 346 L1066 346" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M172 386 L1066 386" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M172 426 L1066 426" stroke="var(--a1)" marker-end="url(#pv-r)" />
+          <path d="M1068 466 L174 466" stroke="var(--ok)" marker-end="url(#pv-l)" />
+          <path d="M172 502 L1066 502" stroke="var(--a1)" marker-end="url(#pv-r)" />
+        </g>
+        <g font-family="JetBrains Mono" font-size="12.5" fill="var(--ink2)" text-anchor="middle">
+          <text x="620" y="102">CONNECT username = <tspan fill="var(--a3)" font-weight="700">"provision"</tspan></text>
+          <text x="620" y="142">SUBSCRIBE /provision/response</text>
+          <text x="620" y="182">PUBLISH /provision/request {deviceName, provisionDeviceKey, provisionDeviceSecret, token}</text>
+          <text x="620" y="224">{"status":"SUCCESS", "credentialsValue":"&lt;token&gt;"} → trạm lưu token ra file, ngắt kết nối</text>
+          <text x="620" y="298">CONNECT username = <tspan fill="var(--a1)" font-weight="700">&lt;token&gt;</tspan>  (ThingsBoard nhận ra thiết bị nhờ token)</text>
+          <text x="620" y="338">SUBSCRIBE v1/devices/me/rpc/request/+   và   v1/devices/me/attributes</text>
+          <text x="620" y="378">PUBLISH v1/devices/me/attributes {firmware, latitude, longitude, district, mount_height_cm…}</text>
+          <text x="620" y="418">PUBLISH v1/devices/me/telemetry {water_level_cm, rainfall_mm, status…}  — lặp theo chu kỳ</text>
+          <text x="620" y="458">rpc/request/{id} {"method":"muteSiren"}   ·   attributes {"critical_cm": 55}</text>
+          <text x="620" y="494">PUBLISH v1/devices/me/rpc/response/{id} {"ok": true}</text>
+        </g>
+      </svg>
+      <p class="note">Chữ <span class="mono">me</span> trong topic nghĩa là "thiết bị của kết nối này": ThingsBoard biết trạm là ai nhờ token lúc CONNECT, nên mọi trạm dùng chung một bộ topic.</p>
+
+      <div class="cards four">
+        <div class="card" style="--c:var(--a3)"><h4>Bật provisioning ở đâu</h4><p>Device profile <span class="mono">flood-sense</span> → tab <i>Device provisioning</i> → "Allow to create new devices". Key/secret nằm trong <span class="mono">.env</span> (<span class="mono">TB_PROVISION_KEY/SECRET</span>), không đưa lên git.</p></div>
+        <div class="card" style="--c:var(--a1)"><h4>Lần chạy sau</h4><p>Đã có file token thì bỏ qua giai đoạn 1. Nếu xóa file token mà thiết bị vẫn còn trên ThingsBoard, provisioning sẽ bị từ chối vì tên đã tồn tại. Firmware ESP32 dự kiến lưu token vào NVS thay cho file.</p></div>
+        <div class="card" style="--c:var(--vi)"><h4>Rớt mạng thì sao</h4><p>Kết nối hoặc publish thất bại thì trạm chờ rồi thử lại, thời gian chờ nhân đôi 1 → 2 → 4 … tối đa 60 s. Kết nối lại được thì về 1 s và subscribe lại từ đầu.</p></div>
+        <div class="card" style="--c:var(--ok)"><h4>Không có key/secret</h4><p>Trạm dùng chính <span class="mono">device_id</span> làm token. Khi đó phải tạo thiết bị trên ThingsBoard bằng tay với đúng token này.</p></div>
+      </div>
+
+      <h3 style="margin:24px 0 6px;font-size:18px">Sau khi kết nối, ThingsBoard quản lý trạm qua 4 kênh</h3>
+      <table class="cmp">
+        <thead><tr><th>KÊNH</th><th>CHIỀU</th><th>TOPIC</th><th>DÙNG LÀM GÌ TRONG DỰ ÁN</th></tr></thead>
+        <tbody>
+          <tr><td>Telemetry</td><td>trạm → TB</td><td class="mono">v1/devices/me/telemetry</td><td>Số đo theo thời gian: mực nước, lượng mưa, trạng thái. Lưu thành timeseries và chạy rule chain.</td></tr>
+          <tr><td>Client attributes</td><td>trạm → TB</td><td class="mono">v1/devices/me/attributes</td><td>Thông tin ít đổi do trạm tự khai: firmware, tọa độ, quận, độ cao gắn cảm biến. Gửi một lần mỗi khi kết nối.</td></tr>
+          <tr><td>Shared attributes</td><td>TB → trạm</td><td class="mono">v1/devices/me/attributes</td><td>Cấu hình từ xa: <span class="mono">alert_cm</span>, <span class="mono">warning_cm</span>, <span class="mono">critical_cm</span>. Đổi trên ThingsBoard là trạm nhận ngay và áp ngưỡng mới.</td></tr>
+          <tr><td>RPC</td><td>TB → trạm → TB</td><td class="mono">rpc/request/{id}<br>rpc/response/{id}</td><td>Lệnh có trả lời: <span class="mono">getStatus</span>, <span class="mono">muteSiren</span>, <span class="mono">testSiren</span>. Đi qua nhánh "RPC Request to Device" của Root.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="two" style="margin-top:16px">
+        <div class="side" style="border-left:3px solid var(--ok);padding-left:14px">
+          <h3>Active / Inactive trên ThingsBoard</h3>
+          <ul>
+            <li>Mỗi tin trạm gửi làm mới <span class="mono">lastActivityTime</span>.</li>
+            <li>Im lặng quá <b>60 s</b> (<span class="mono">DEFAULT_INACTIVITY_TIMEOUT</span>) thì thiết bị chuyển <b>Inactive</b>; ThingsBoard kiểm tra mỗi 10 s.</li>
+            <li>Trạm SAFE gửi 30 s một lần nên không bị báo nhầm.</li>
+            <li>Đã thử: dừng device-sim, khoảng 64 s sau trạm chuyển Inactive.</li>
+          </ul>
+        </div>
+        <div class="side" style="border-left:3px solid var(--a3);padding-left:14px">
+          <h3>OFFLINE trên web</h3>
+          <ul>
+            <li>Backend tự tính: số đo mới nhất cũ hơn <b>2 phút</b> thì hiện OFFLINE.</li>
+            <li>Hai cơ chế độc lập, một trong ThingsBoard, một ở backend; trạm sẽ Inactive trên ThingsBoard trước khi web báo OFFLINE.</li>
+            <li>Thiết bị không bị xóa khi Inactive; trạm gửi lại là Active ngay.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== IN-MEMORY vs KAFKA ===================== -->
+    <h2 id="kafka">Hàng đợi in-memory hôm nay, Kafka khi mở rộng</h2>
+    <p><span class="mono">docker-compose.yml</span> đặt <span class="mono">TB_QUEUE_TYPE: in-memory</span>. Đổi sang <span class="mono">kafka</span> là đổi chỗ chứa hàng đợi; rule chain và firmware giữ nguyên.</p>
+    <div class="two">
+      <div class="panel pad side" style="border-left:3px solid var(--a1)">
+        <div class="eyebrow">đang dùng</div>
+        <h3>In-memory</h3>
+        <ul>
+          <li>Hàng đợi là một vùng nhớ trong chính tiến trình Java của ThingsBoard.</li>
+          <li>Không cần thêm dịch vụ nào; chạy local chỉ một container.</li>
+          <li>ThingsBoard khởi động lại hoặc sập thì tin đang chờ mất theo.</li>
+          <li>Chỉ một node đọc được hàng đợi đó, nên không chia tải cho nhiều máy.</li>
+          <li>Đủ cho 50 trạm, đỉnh khoảng 25 tin/s.</li>
+        </ul>
+      </div>
+      <div class="panel pad side" style="border-left:3px solid var(--vi)">
+        <div class="eyebrow" style="color:var(--vi)">khi mở rộng</div>
+        <h3>Kafka</h3>
+        <ul>
+          <li>Tin được ghi xuống đĩa và nhân bản sang nhiều broker; một máy sập không mất tin.</li>
+          <li>Topic chia thành nhiều partition; mỗi node rule engine nhận một phần, thêm node là tăng sức xử lý.</li>
+          <li>Tin cùng một trạm luôn vào cùng partition (key = id thiết bị) nên vẫn đúng thứ tự.</li>
+          <li>Cho phép tách ThingsBoard thành microservice: transport, core, rule engine chạy riêng.</li>
+          <li>Đổi lại phải vận hành thêm cụm Kafka.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel pad" style="margin-top:16px">
+      <svg viewBox="0 0 1240 250" font-family="Be Vietnam Pro" role="img" aria-label="Kafka partition">
+        <defs>
+          <marker id="kf-ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="var(--ink3)" /></marker>
+        </defs>
+        <g font-size="14" font-weight="600" fill="var(--ink)" text-anchor="middle">
+          <rect x="20" y="40" width="200" height="64" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="120" y="68">Transport node 1</text><text x="120" y="88" font-size="11.5" font-weight="400" fill="var(--ink3)">trạm 1 – 1000</text>
+          <rect x="20" y="146" width="200" height="64" rx="12" fill="var(--panel-solid)" stroke="var(--vi)" stroke-width="2" /><text x="120" y="174">Transport node 2</text><text x="120" y="194" font-size="11.5" font-weight="400" fill="var(--ink3)">trạm 1001 – 2000</text>
+          <rect x="980" y="40" width="230" height="64" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" /><text x="1095" y="68">Rule engine node 1</text><text x="1095" y="88" font-size="11.5" font-weight="400" fill="var(--ink3)">đọc P0, P1</text>
+          <rect x="980" y="146" width="230" height="64" rx="12" fill="var(--panel-solid)" stroke="var(--ok)" stroke-width="2" /><text x="1095" y="174">Rule engine node 2</text><text x="1095" y="194" font-size="11.5" font-weight="400" fill="var(--ink3)">đọc P2, P3</text>
+        </g>
+        <rect x="320" y="20" width="560" height="210" rx="14" fill="none" stroke="var(--line2)" stroke-dasharray="6 5" />
+        <text x="334" y="40" font-family="JetBrains Mono" font-size="12" fill="var(--ink3)">KAFKA TOPIC tb_rule_engine · ghi đĩa, nhân bản</text>
+        <g id="kfParts"></g>
+        <g fill="none" stroke="var(--ink3)" stroke-width="2">
+          <path d="M220 72 L316 90" marker-end="url(#kf-ar)" />
+          <path d="M220 178 L316 160" marker-end="url(#kf-ar)" />
+          <path d="M880 82 L976 72" marker-end="url(#kf-ar)" />
+          <path d="M880 124 L976 90" marker-end="url(#kf-ar)" />
+          <path d="M880 166 L976 160" marker-end="url(#kf-ar)" />
+          <path d="M880 208 L976 178" marker-end="url(#kf-ar)" />
+        </g>
+      </svg>
+      <div class="cards four">
+        <div class="card" style="--c:var(--a1)"><h4>Hiện tại</h4><p>50 trạm × tối đa 0,5 tin/s ≈ <b>25 tin/s</b>. Một tiến trình ThingsBoard xử lý dư sức.</p></div>
+        <div class="card" style="--c:var(--a3)"><h4>Phủ cả thành phố</h4><p>2000 trạm × 0,5 tin/s ≈ <b>1000 tin/s</b> lúc mưa lớn. Cần nhiều node rule engine chia tải.</p></div>
+        <div class="card" style="--c:var(--a2)"><h4>Không được mất tin</h4><p>Cảnh báo ngập không nên biến mất chỉ vì server khởi động lại đúng lúc mưa.</p></div>
+        <div class="card" style="--c:var(--vi)"><h4>Cách đổi</h4><p><span class="mono">TB_QUEUE_TYPE: kafka</span> và <span class="mono">TB_KAFKA_SERVERS</span>; thêm container Kafka vào compose hoặc Helm.</p></div>
+      </div>
+      <p class="note">Kết luận: ở quy mô đồ án, in-memory là đủ và đơn giản hơn. Kafka là bước cần khi tăng số trạm, chạy nhiều node, hoặc cần chắc chắn không mất tin.</p>
+    </div>
+
+    <!-- ===================== THỜI GIAN ===================== -->
+    <h2>Một số đo CRITICAL mất bao lâu để hiện lên web?</h2>
+    <p>Ước lượng khi chạy local; mốc 0 là lúc nước vượt 50 cm.</p>
+    <div class="panel tl">
+      <div class="tl-row"><span class="t">0 s</span><span>Trạm đo được 50+ cm, đổi sang CRITICAL: đèn đỏ, còi kêu ngay tại chỗ, không chờ mạng.</span></div>
+      <div class="tl-row"><span class="t">+ vài ms</span><span>Đổi mức nên gửi ngay, không chờ chu kỳ. Gói đi qua MQTT tới ThingsBoard.</span></div>
+      <div class="tl-row"><span class="t">+ &lt; 1 s</span><span>ThingsBoard lưu timeseries; rule chain tạo alarm và gửi tin Discord.</span></div>
+      <div class="tl-row"><span class="t">≤ + 2 s</span><span>Backend hết cache 1 s, đọc lại ThingsBoard và đẩy qua <span class="mono">/ws/live</span>; trạm trên bản đồ chuyển đỏ.</span></div>
+      <div class="tl-row"><span class="t">mỗi 2 s</span><span>Trong lúc còn CRITICAL, trạm tiếp tục gửi 2 s một lần; web cập nhật theo.</span></div>
+    </div>
+
+    <footer>
+      Nguồn: <code>core/include/flood/types.hpp</code> · <code>device-sim/src/device/</code> · <code>rule-chains/</code> ·
+      <code>backend/app/</code> · <code>docker-compose.yml</code>. Số liệu mẫu (trạm VN-HCM-001, 48,2 mm/h) chỉ để minh họa.
+    </footer>
+  </div>
+
+  <script>
+    // ---- đổi theme ----
+    document.querySelectorAll('.theme-sw button').forEach(b => b.onclick = () => {
+      document.documentElement.dataset.theme = b.dataset.t;
+      document.querySelectorAll('.theme-sw button').forEach(x => x.classList.toggle('on', x === b));
+    });
+
+    // ---- bấm khối trên sơ đồ → cuộn tới chi tiết ----
+    document.querySelectorAll('.stage').forEach(g => g.addEventListener('click', () => {
+      const el = document.getElementById(g.dataset.go);
+      document.querySelectorAll('.stage').forEach(x => x.classList.toggle('sel', x === g));
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1200);
+    }));
+
+    // ---- thử một số đo ----
+    const LV = [
+      { name: 'SAFE', min: 0, col: 'var(--ok)', every: '30 s', led: 'đèn xanh' },
+      { name: 'ALERT', min: 20, col: 'var(--a3)', every: '10 s', led: 'đèn vàng' },
+      { name: 'WARNING', min: 35, col: 'var(--warn)', every: '5 s', led: 'đèn vàng nhấp nháy' },
+      { name: 'CRITICAL', min: 50, col: 'var(--a2)', every: '2 s', led: 'đèn đỏ + còi' },
+    ];
+    const $ = id => document.getElementById(id);
+    const li = (text, cls = '') => `<li class="${cls}">${text}</li>`;
+    function render() {
+      const H = +$('lvl').value;
+      const lv = [...LV].reverse().find(l => H >= l.min);
+      const d = 200 - H, crit = lv.name === 'CRITICAL';
+      $('lvlNum').textContent = H;
+      $('lvlPill').textContent = lv.name;
+      $('lvlPill').style.color = lv.col;
+      $('alarmDot').setAttribute('opacity', crit ? 1 : 0);
+
+      $('o1').innerHTML =
+        li(`đo d = <b>${d} cm</b>`) + li(`H = 200 − ${d} = <b>${H} cm</b>`) +
+        li(`mức <b style="color:${lv.col}">${lv.name}</b>`) + li(lv.led, crit ? 'hot' : '') + li(`gửi mỗi <b>${lv.every}</b>`);
+      $('o2').innerHTML =
+        li('PUBLISH <span class="mono">…/telemetry</span>') + li('QoS 1, chờ PUBACK') + li('nhận diện trạm bằng token');
+      $('o3').innerHTML =
+        li('lưu 1 bản ghi timeseries') + li(`lọc ≥ 50 cm: <b>${crit ? 'True' : 'False'}</b>`) +
+        li('tạo alarm Critical Flood', crit ? 'hot' : 'off') + li('gửi Discord', crit ? 'hot' : 'off');
+      $('o4').innerHTML =
+        li('đọc lại sau ≤ 1 s') + li(`status = <b style="color:${lv.col}">${lv.name}</b>`) +
+        li('đẩy qua <span class="mono">/ws/live</span>') + li(crit ? 'điểm trên bản đồ chuyển đỏ' : 'cập nhật bản đồ', crit ? 'hot' : '');
+
+      $('payload').innerHTML =
+`<span class="c">// topic: v1/devices/me/telemetry · QoS 1</span>
+{
+  <span class="s">"ts"</span>: <span class="v">1762329600000</span>,
+  <span class="s">"values"</span>: {
+    <span class="s">"device_id"</span>: <span class="s">"VN-HCM-001"</span>,
+    <span class="s">"source"</span>: <span class="s">"simulator"</span>,
+    <span class="s">"district"</span>: <span class="s">"Gò Vấp - Tân Bình"</span>,
+    <span class="s">"latitude"</span>: <span class="v">10.82346</span>, <span class="s">"longitude"</span>: <span class="v">106.62943</span>,
+    <span class="s">"water_level_cm"</span>: <span class="v">${H.toFixed(1)}</span>,
+    <span class="s">"distance_raw_cm"</span>: <span class="v">${d.toFixed(1)}</span>,
+    <span class="s">"rainfall_mm"</span>: <span class="v">48.2</span>,        <span class="c">// mm/h</span>
+    <span class="s">"rain_since_last_mm"</span>: <span class="v">0.4</span>,
+    <span class="s">"sensor_fault"</span>: <span class="v">false</span>,
+    <span class="s">"status"</span>: <span class="${crit ? 'h' : 's'}">"${lv.name}"</span>
+  }
+}`;
+    }
+    $('lvl').addEventListener('input', render);
+    render();
+
+    // ---- rule chain: sáng nhánh True / False theo thanh trượt ----
+    function rcPaint() {
+      const H = +$('lvl').value, crit = H >= 50;
+      document.querySelectorAll('.rc-true').forEach(e => e.style.opacity = crit ? 1 : .18);
+      document.querySelectorAll('.rc-false').forEach(e => e.style.opacity = crit ? .18 : 1);
+      $('rcVal').textContent = `JS: ${H} ≥ 50 → ${crit ? 'True' : 'False'}`;
+      $('tbmH').textContent = H.toFixed(1);
+      const lv = [...LV].reverse().find(l => H >= l.min);
+      $('tbmS').textContent = `"${lv.name}"`;
+    }
+    $('lvl').addEventListener('input', rcPaint);
+    rcPaint();
+
+    // ---- mô phỏng hàng đợi ----
+    const Q = { queue: [], cur: null, left: 0, total: 0, done: 0, wait: 0, storm: 0, noQ: false, seq: 0, arr: [] };
+    const SLOTS = 14, SW = 40, SX = 256, SY = 80;
+    function newMsg() {
+      const crit = Q.storm > 0 && Math.random() < .3;
+      return { id: ++Q.seq, crit, dur: crit ? 900 : 300 };
+    }
+    function qDraw() {
+      let s = '';
+      const shown = Q.queue.slice(-SLOTS);
+      for (let i = 0; i < SLOTS; i++) {
+        const m = shown[shown.length - 1 - i];
+        const x = SX + i * (SW + 4);
+        s += `<rect x="${x}" y="${SY}" width="${SW}" height="50" rx="8" fill="${m ? (m.crit ? 'var(--a2)' : 'var(--a1)') : 'none'}" fill-opacity="${m ? .85 : 0}" stroke="var(--line2)" />`;
+        if (m) s += `<text x="${x + SW / 2}" y="${SY + 30}" text-anchor="middle" font-size="11" font-family="JetBrains Mono" fill="var(--panel-solid)" font-weight="700">${m.id % 100}</text>`;
+      }
+      $('qSlots').innerHTML = s;
+      $('qBox').style.opacity = Q.noQ ? .25 : 1;
+      $('qMore').textContent = Q.queue.length > SLOTS ? `+${Q.queue.length - SLOTS} tin nữa đang chờ` : '';
+      $('qNow').textContent = Q.cur ? `đang xử lý tin #${Q.cur.id % 100}` : 'rảnh';
+      $('qProg').setAttribute('width', Q.cur ? 140 * (1 - Q.left / Q.cur.dur) : 0);
+      $('qProg').setAttribute('fill', Q.cur && Q.cur.crit ? 'var(--a2)' : 'var(--ok)');
+      $('qDisc').style.opacity = Q.cur && Q.cur.crit ? 1 : .3;
+      $('qBlocked').textContent = Q.wait ? `${Q.wait} trạm chờ PUBACK` : '';
+      const now = performance.now();
+      Q.arr = Q.arr.filter(t => now - t < 2000);
+      $('stIn').textContent = (Q.arr.length / 2).toFixed(1);
+      $('stQ').textContent = Q.queue.length;
+      $('stDone').textContent = Q.done;
+      $('stWait').textContent = Q.wait;
+      let msg;
+      if (Q.noQ) msg = Q.wait ? '⚠️ Không có hàng đợi: transport phải chờ rule engine rảnh mới nhận tin, trạm bị treo chờ PUBACK rồi gửi lại.' : 'Không có hàng đợi: tin chỉ được nhận khi rule engine đang rảnh.';
+      else if (Q.storm > 0) msg = '⛈️ Đang mưa lớn: tin đổ vào nhanh hơn rule engine xử lý, phần dư nằm trong hàng đợi. Trạm vẫn nhận PUBACK ngay.';
+      else if (Q.queue.length) msg = '☀️ Hết đợt mưa: rule engine làm dần cho hết số tin còn tồn.';
+      else msg = '☀️ Trời khô: tin đến thưa, hàng đợi gần như trống.';
+      $('qMsg').textContent = msg;
+    }
+    let last = performance.now();
+    setInterval(() => {
+      const now = performance.now(), dt = Math.min(now - last, 200);
+      last = now;
+      if (Q.storm > 0) { Q.storm -= dt; if (Q.storm <= 0) { $('mStorm').classList.remove('on'); $('mDry').classList.add('on'); } }
+      const rate = Q.storm > 0 ? 6 : 1;            // tin/s
+      if (Math.random() < rate * dt / 1000) {
+        Q.arr.push(now);
+        if (Q.noQ && Q.cur) Q.wait++;              // không có hàng đợi: trạm phải chờ
+        else Q.queue.unshift(newMsg());
+      }
+      if (Q.cur) {
+        Q.left -= dt;
+        if (Q.left <= 0) { Q.done++; Q.cur = null; }
+      }
+      if (!Q.cur) {
+        if (Q.noQ && Q.wait) { Q.wait--; Q.cur = newMsg(); Q.left = Q.cur.dur; }
+        else if (Q.queue.length) { Q.cur = Q.queue.pop(); Q.left = Q.cur.dur; }
+      }
+      qDraw();
+    }, 50);
+    $('mDry').onclick = () => { Q.storm = 0; $('mDry').classList.add('on'); $('mStorm').classList.remove('on'); };
+    $('mStorm').onclick = () => { Q.storm = 6000; $('mStorm').classList.add('on'); $('mDry').classList.remove('on'); };
+    $('mNoQ').onclick = () => {
+      Q.noQ = !Q.noQ;
+      if (Q.noQ) { Q.wait += Q.queue.length; Q.queue = []; } else { Q.queue = Array.from({ length: Q.wait }, newMsg); Q.wait = 0; }
+      $('mNoQ').classList.toggle('on', Q.noQ);
+      $('mNoQ').textContent = Q.noQ ? 'Bật lại hàng đợi' : 'Bỏ hàng đợi';
+    };
+
+    // ---- partition Kafka ----
+    (() => {
+      let s = '';
+      ['P0', 'P1', 'P2', 'P3'].forEach((p, i) => {
+        const y = 62 + i * 42;
+        s += `<text x="338" y="${y + 21}" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="var(--vi)">${p}</text>`;
+        for (let j = 0; j < 12; j++) {
+          const id = 1 + ((i * 7 + j * 3) % 50);
+          s += `<rect x="${372 + j * 41}" y="${y}" width="36" height="30" rx="6" fill="var(--vi)" fill-opacity="${.25 + .06 * (j % 5)}" stroke="var(--line2)" />`;
+          if (j < 3) s += `<text x="${390 + j * 41}" y="${y + 19}" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" fill="var(--ink)">#${String(id).padStart(3, '0')}</text>`;
+        }
+      });
+      $('kfParts').innerHTML = s;
+    })();
+  </script>
+</body>
+</html>

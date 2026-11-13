@@ -12,7 +12,7 @@ class DeviceTelemetry(BaseModel):
     longitude: float
     water_level_cm: Optional[float] = None
     rainfall_mm: Optional[float] = None  # cường độ mưa mm/h đo bằng gáo lật
-    status: str  # SAFE, ALERT, WARNING, CRITICAL, OFFLINE
+    status: str  # SAFE, ALERT, WARNING, CRITICAL, SENSOR_FAULT, OFFLINE
     updated_at: str
     error: Optional[str] = None
 
@@ -21,6 +21,7 @@ class CitySummary(BaseModel):
     safe_count: int
     alert_count: int
     critical_count: int
+    sensor_fault_count: int = 0
     avg_water_level_cm: Optional[float] = None
     avg_rainfall_mm_h: Optional[float] = None
     total_active_devices: int

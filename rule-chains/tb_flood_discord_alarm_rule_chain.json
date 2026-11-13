@@ -18,7 +18,7 @@
         "name": "Check Post Telemetry",
         "debugMode": false,
         "configuration": {
-          "messageNames": [
+          "messageTypes": [
             "POST_TELEMETRY_REQUEST"
           ]
         },
@@ -92,7 +92,7 @@
       {
         "fromIndex": 0,
         "toIndex": 1,
-        "type": "Success"
+        "type": "True"
       },
       {
         "fromIndex": 1,

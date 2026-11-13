@@ -107,4 +107,38 @@ class TelemetryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(devices[0].water_level_cm)
 
 
+    async def one_device(self, data):
+        def handler(request):
+            if '/tenant/devices' in request.url.path:
+                return httpx.Response(200, json={'data': [{'id': {'id': 'x'}, 'name': 'x'}]})
+            return httpx.Response(200, json=data)
+        service = await self.service(handler)
+        devices, error = await service.get_snapshot()
+        return service, devices[0], error
+
+    async def test_sensor_fault_hides_stale_water(self):
+        service, dev, _ = await self.one_device(self.reading(water='27.1', sensor_fault='true', status='SENSOR_FAULT'))
+        self.assertEqual(dev.status, 'SENSOR_FAULT')
+        self.assertIsNone(dev.water_level_cm)
+        self.assertIn('sensor_fault', dev.error)
+        summary = service.get_city_summary([dev])
+        self.assertEqual((summary.sensor_fault_count, summary.total_active_devices), (1, 1))
+        self.assertIsNone(summary.avg_water_level_cm)
+
+    async def test_device_status_follows_station_thresholds(self):
+        # critical_cm đổi thành 40 qua shared attribute: trạm báo CRITICAL ở 42 cm.
+        _, dev, _ = await self.one_device(self.reading(water='42', sensor_fault='false', status='CRITICAL'))
+        self.assertEqual(dev.status, 'CRITICAL')
+        self.assertEqual(dev.water_level_cm, 42)
+
+    async def test_status_from_older_packet_is_ignored(self):
+        data = self.reading(water='42')
+        old = int(time.time() * 1000) - 300_000
+        data['status'] = [{'ts': old, 'value': 'SAFE'}]
+        data['sensor_fault'] = [{'ts': old, 'value': 'true'}]
+        _, dev, _ = await self.one_device(data)
+        self.assertEqual(dev.status, 'WARNING')
+        self.assertEqual(dev.water_level_cm, 42)
+
+
 if __name__ == '__main__': unittest.main()

@@ -1,625 +1,784 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="flood">
 <head>
-<meta charset="UTF-8">
-<title>FloodSense HCM – Mô phỏng hoạt động của trạm</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  :root {
-    --bg:#f4f6f9; --card:#fff; --ink:#1d2733; --muted:#6b7684; --line:#dde3ea;
-    --brand:#1f5fa8; --safe:#2e9e44; --alert:#e2b300; --warn:#f07c12; --crit:#d22d2d; --off:#9aa3ad;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:14px 22px; background:var(--brand); color:#fff; display:flex; align-items:baseline; gap:14px; }
-  header h1 { margin:0; font-size:20px; }
-  header span { opacity:.85; font-size:14px; }
-  main { display:grid; grid-template-columns: minmax(0,1.35fr) minmax(320px,1fr); gap:16px; padding:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
-  .card h2 { margin:0 0 10px; font-size:15px; text-transform:uppercase; letter-spacing:.04em; color:var(--brand); }
-  svg { width:100%; height:auto; display:block; }
-  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; }
-  label { font-size:13px; color:var(--muted); }
-  input[type=range] { width:160px; }
-  button { border:1px solid var(--line); background:#fff; border-radius:7px; padding:6px 11px; cursor:pointer; font-size:13px; }
-  button:hover { background:#eef3f9; }
-  button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
-  select { padding:5px; border-radius:6px; border:1px solid var(--line); }
-  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
-  .stat { background:#f7f9fb; border:1px solid var(--line); border-radius:8px; padding:8px; }
-  .stat b { display:block; font-size:18px; }
-  .stat small { color:var(--muted); font-size:12px; }
-  .badge { display:inline-block; padding:3px 10px; border-radius:20px; color:#fff; font-weight:600; font-size:13px; }
-  .pipe { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; position:relative; margin-top:6px; }
-  .node { text-align:center; padding:8px 4px; border:1px solid var(--line); border-radius:8px; background:#f7f9fb; font-size:12.5px; position:relative; z-index:1; }
-  .node b { display:block; font-size:13.5px; }
-  .node.down { opacity:.45; }
-  .packet { position:absolute; top:20px; width:12px; height:12px; border-radius:50%; z-index:2; transition:left .9s linear, opacity .3s; }
-  .log { height:190px; overflow:auto; font-size:12.5px; font-family:Menlo,Consolas,monospace; background:#0f1720; color:#cfe3f5; border-radius:8px; padding:8px; }
-  .log div { margin-bottom:3px; }
-  .log .t { color:#7d93a8; }
-  .log .crit { color:#ff8a8a; } .log .ok { color:#8fe39b; } .log .warn { color:#ffd27a; }
-  .discord { background:#313338; color:#dbdee1; border-radius:8px; padding:10px; min-height:84px; font-size:13px; }
-  .discord .msg { border-left:4px solid var(--crit); background:#2b2d31; padding:6px 9px; border-radius:4px; margin-bottom:6px; }
-  .discord .msg.off { border-color:var(--off); }
-  .discord .msg.ok { border-color:var(--safe); }
-  .discord .who { color:#fff; font-weight:600; font-size:12.5px; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .mapbox { position:relative; height:150px; border-radius:8px; overflow:hidden; background:
-      linear-gradient(135deg,#e8eef3 0%,#dfe8df 100%); border:1px solid var(--line); }
-  .mapbox .river { position:absolute; left:-20px; top:60px; width:140%; height:18px; background:#b9d3ea; transform:rotate(-14deg); }
-  .mapbox .road { position:absolute; background:#fff; }
-  .mapdot { position:absolute; left:52%; top:42%; width:20px; height:20px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 2px rgba(0,0,0,.15); transition:background .4s; }
-  .mapdot.pulse { animation:pulse 1s infinite; }
-  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(210,45,45,.7);} 100%{box-shadow:0 0 0 16px rgba(210,45,45,0);} }
-  .maplabel { position:absolute; left:52%; top:42%; transform:translate(26px,-2px); font-size:12px; background:#fffd; padding:1px 5px; border-radius:4px; }
-  canvas { width:100%; height:150px; display:block; border:1px solid var(--line); border-radius:8px; background:#fff; }
-  .legend { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.6; }
-  .legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin:0 4px 0 10px; vertical-align:middle; }
-  .steps { font-size:13px; line-height:1.55; padding-left:18px; margin:6px 0 0; }
-  @media (max-width:1000px){ main { grid-template-columns:1fr; } }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FloodSense HCM · Demo một trạm đo ngập</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet">
+  <style>
+    [data-theme="flood"] {
+      --bg: #030b17; --panel: rgba(14, 32, 56, .55); --panel-solid: #0a1626;
+      --line: rgba(125, 211, 252, .10); --line2: rgba(125, 211, 252, .22);
+      --ink: #f1f7ff; --ink2: #cfe0f2; --ink3: #8aa4c0; --ink4: #4a6380;
+      --a1: #38bdf8; --a2: #f43f5e; --a3: #fbbf24; --ok: #34d399; --vi: #a78bfa; --warn: #fb923c;
+      --code-bg: rgba(0, 0, 0, .45); --glow: rgba(56, 189, 248, .10);
+      --sky1: #0b1e36; --sky2: #10284a; --city: #0d2240; --road: #1b2b40; --pole: #64748b;
+      --water: rgba(56, 189, 248, .45); --wave: #7dd3fc; --lcd: #12351f; --lcd-ink: #86efac;
+      --box: #1e293b; --box-line: #94a3b8;
+    }
+    [data-theme="paper"] {
+      --bg: #eef5fb; --panel: rgba(255, 255, 255, .92); --panel-solid: #fff;
+      --line: rgba(3, 105, 161, .12); --line2: rgba(3, 105, 161, .26);
+      --ink: #0b1b2b; --ink2: #24384d; --ink3: #5b7186; --ink4: #9fb1c2;
+      --a1: #0284c7; --a2: #dc2626; --a3: #ca8a04; --ok: #059669; --vi: #7c3aed; --warn: #ea580c;
+      --code-bg: #f3f8fc; --glow: rgba(2, 132, 199, .07);
+      --sky1: #dbeafe; --sky2: #f1f7fd; --city: #c7d7e8; --road: #cbd5e1; --pole: #94a3b8;
+      --water: rgba(2, 132, 199, .30); --wave: #0284c7; --lcd: #bbf7d0; --lcd-ink: #14532d;
+      --box: #f1f5f9; --box-line: #334155;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Be Vietnam Pro", system-ui, sans-serif; color: var(--ink); line-height: 1.5;
+      background: radial-gradient(1200px 600px at 15% -10%, var(--glow), transparent 60%), var(--bg);
+    }
+    .wrap { max-width: 1480px; margin: 0 auto; padding: 26px 26px 48px; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+    .eyebrow { font: 500 12px "JetBrains Mono"; letter-spacing: .14em; color: var(--a1); text-transform: uppercase; }
+    h1 { font-size: 32px; line-height: 1.15; margin: 6px 0 6px; letter-spacing: -.02em; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, #22d3ee, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { color: var(--ink3); margin: 0; max-width: 900px; font-size: 14.5px; }
+    .theme-sw { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel); flex-shrink: 0; }
+    .theme-sw button { border: 0; background: none; color: var(--ink3); font: 600 13px "Be Vietnam Pro"; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+    .theme-sw button.on { background: var(--a1); color: var(--panel-solid); }
+
+    .panel { background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; backdrop-filter: blur(8px); }
+    .ph { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 10px; }
+    .ph h3 { margin: 0; font-size: 15px; }
+    .ph small { font: 11.5px "JetBrains Mono"; color: var(--ink3); }
+
+    /* thanh điều khiển */
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; margin-top: 18px; }
+    .bar .sep { width: 1px; align-self: stretch; background: var(--line2); margin: 0 4px; }
+    .bar label { font-size: 12.5px; color: var(--ink3); }
+    .btn { border: 1px solid var(--line2); background: var(--panel-solid); color: var(--ink2); font: 600 13px "Be Vietnam Pro"; padding: 7px 13px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+    .btn:hover { border-color: var(--a1); }
+    .btn.pri { background: var(--a1); border-color: var(--a1); color: var(--panel-solid); }
+    .btn.on { background: var(--a2); border-color: var(--a2); color: #fff; }
+    .btn.vi { border-color: var(--vi); color: var(--vi); }
+    select { background: var(--panel-solid); color: var(--ink); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 10px; font: 500 13px "Be Vietnam Pro"; }
+    .clock { font: 700 22px "JetBrains Mono"; letter-spacing: .02em; }
+    input[type=range] { accent-color: var(--a1); width: 130px; }
+
+    /* chú thích đang xảy ra */
+    .caption { display: flex; gap: 16px; align-items: center; padding: 14px 18px; margin-top: 14px; border-left: 4px solid var(--cap, var(--ok)); }
+    .caption .big { font-size: 18px; font-weight: 700; }
+    .caption .sub { color: var(--ink3); font-size: 13.5px; }
+    .caption .pill { font: 800 15px "JetBrains Mono"; padding: 6px 14px; border-radius: 999px; color: var(--panel-solid); background: var(--cap, var(--ok)); white-space: nowrap; }
+
+    main { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+    .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .pad { padding: 16px 18px; }
+    #scene { width: 100%; height: auto; display: block; border-radius: 12px; }
+
+    /* trong đầu trạm */
+    .brain { display: grid; grid-template-columns: 1.3fr auto 1fr auto 1fr auto 1fr; align-items: stretch; gap: 8px; }
+    .bx { border: 1px solid var(--line2); border-radius: 12px; padding: 9px 11px; background: var(--panel-solid); min-width: 0; }
+    .bx .k { font: 600 10.5px "JetBrains Mono"; letter-spacing: .08em; color: var(--ink3); text-transform: uppercase; }
+    .bx .v { font: 800 20px "Be Vietnam Pro"; line-height: 1.25; }
+    .bx .d { font-size: 12px; color: var(--ink3); }
+    .arrow { align-self: center; color: var(--ink4); font-size: 18px; }
+    .samples { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+    .samples span { font: 600 11px "JetBrains Mono"; padding: 2px 5px; border-radius: 6px; background: var(--code-bg); color: var(--ink2); border: 1px solid var(--line); }
+    .samples span.med { border-color: var(--a1); color: var(--a1); }
+    .samples span.bad { color: var(--a2); text-decoration: line-through; }
+
+    /* đường đi gói tin */
+    .pipe { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .node { position: relative; z-index: 1; text-align: center; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel-solid); font-size: 12px; color: var(--ink3); transition: opacity .3s, border-color .3s; }
+    .node b { display: block; color: var(--ink); font-size: 13.5px; }
+    .node.down { opacity: .35; border-style: dashed; }
+    .node.hot { border-color: var(--a2); }
+    .wire { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: var(--line2); z-index: 0; }
+    .pk { position: absolute; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; z-index: 2; box-shadow: 0 0 10px currentColor; transition: left 1.1s linear, opacity .3s; }
+    .counts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--ink3); }
+    .counts b { color: var(--ink); font-size: 15px; }
+
+    pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: 12px/1.55 "JetBrains Mono"; color: var(--ink2); overflow: auto; }
+    pre .s { color: var(--ok); } pre .v { color: var(--a3); } pre .c { color: var(--ink4); } pre .h { color: var(--a2); font-weight: 700; }
+
+    .web { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: stretch; }
+    .webcard { border: 1px solid var(--line2); border-radius: 12px; padding: 12px; background: var(--panel-solid); display: flex; flex-direction: column; gap: 6px; }
+    .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; vertical-align: -3px; margin-right: 6px; }
+    .dot.pulse { animation: pulse 1s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, .7); } 100% { box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); } }
+    canvas { width: 100%; height: 150px; display: block; border-radius: 12px; border: 1px solid var(--line2); background: var(--panel-solid); }
+
+    .discord { background: #313338; color: #dbdee1; border-radius: 12px; padding: 10px; min-height: 70px; font-size: 13px; max-height: 190px; overflow: auto; }
+    .discord .msg { border-left: 4px solid #f43f5e; background: #2b2d31; padding: 7px 10px; border-radius: 4px; margin-bottom: 6px; }
+    .discord .who { color: #fff; font-weight: 700; font-size: 12.5px; }
+    .discord .who i { font-style: normal; font-weight: 400; color: #949ba4; margin-left: 6px; }
+    .alarm { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ink3); }
+
+    .admin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .result { margin-top: 8px; font-size: 12.5px; color: var(--ink3); min-height: 19px; }
+    .result b { color: var(--vi); }
+
+    .log { height: 210px; overflow: auto; font: 12px/1.6 "JetBrains Mono"; background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink2); }
+    .log .t { color: var(--ink4); } .log .src { display:inline-block; min-width: 13ch; font-weight: 700; color: var(--ink3); } .log .src.s-esp { color: #0ea5e9; } .log .src.s-tb { color: var(--vi); } .log .src.s-be { color: #14b8a6; } .log .src.s-demo { color: var(--ink4); font-weight: 500; }
+    .pbar { height: 5px; border-radius: 3px; background: var(--line2); margin: 5px 0 4px; overflow: hidden; } .pbar i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 3px; }
+    #cmdResult { overflow-wrap: anywhere; } .log .crit { color: var(--a2); } .log .ok { color: var(--ok); } .log .warn { color: var(--a3); } .log .rpc { color: var(--vi); }
+    .note { font-size: 12.5px; color: var(--ink3); margin: 8px 0 0; }
+
+    @media (max-width: 1100px) { main { grid-template-columns: 1fr; } .brain { grid-template-columns: 1fr 1fr; } .brain .arrow { display: none; } }
+  </style>
 </head>
 <body>
-<header>
-  <h1>FloodSense HCM – Trạm VN-HCM-017 (Q. Bình Thạnh)</h1>
-  <span>Mô phỏng cách trạm đo, cảnh báo tại chỗ và gửi dữ liệu lên hệ thống</span>
-</header>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">FloodSense HCM · demo một trạm</div>
+        <h1>Một <em>trạm đo ngập</em> làm gì trong một trận mưa?</h1>
+        <p class="lead">Trạm <b>VN-HCM-001</b> (Gò Vấp – Tân Bình) gắn trên cột đèn, cảm biến siêu âm cách mặt đường 200 cm.
+          Bấm chạy để xem trạm đo, tự cảnh báo tại chỗ, gửi số đo qua MQTT lên ThingsBoard, rồi tới web và Discord.</p>
+      </div>
+      <div class="theme-sw">
+        <button data-t="flood" class="on">🌊 Flood</button>
+        <button data-t="paper">📄 Paper</button>
+      </div>
+    </header>
 
-<main>
-<!-- ======================= CỘT TRÁI: TRẠM ======================= -->
-<section>
-  <div class="card">
-    <h2>Trạm tại hiện trường</h2>
-    <svg id="scene" viewBox="0 -20 760 560">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#dfeaf5"/><stop offset="1" stop-color="#f7fafc"/>
-        </linearGradient>
-        <marker id="arr" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
-          <path d="M0,0 L8,4 L0,8 z" fill="#333"/>
-        </marker>
-      </defs>
-      <rect id="skyRect" x="0" y="-20" width="760" height="520" fill="url(#sky)"/>
-      <g id="rain"></g>
-
-      <!-- mặt đường + miệng cống -->
-      <rect x="0" y="500" width="760" height="40" fill="#cfd3d8"/>
-      <line x1="0" y1="500" x2="760" y2="500" stroke="#333" stroke-width="2"/>
-      <rect x="40" y="500" width="70" height="22" fill="#444"/>
-      <g stroke="#ddd" stroke-width="3"><line x1="52" y1="503" x2="52" y2="519"/><line x1="66" y1="503" x2="66" y2="519"/><line x1="80" y1="503" x2="80" y2="519"/><line x1="94" y1="503" x2="94" y2="519"/></g>
-      <text x="75" y="536" font-size="12" text-anchor="middle" fill="#333">miệng cống</text>
-
-      <!-- cột đèn -->
-      <rect x="140" y="40" width="16" height="460" fill="#b9bec4" stroke="#555"/>
-      <!-- phễu đo mưa -->
-      <polygon points="116,0 180,0 162,30 134,30" fill="#eef1f4" stroke="#333" stroke-width="2"/>
-      <rect x="134" y="30" width="28" height="10" fill="#cfd5db" stroke="#333"/>
-      <g id="bucket" transform="translate(148,22)">
-        <path d="M-9,0 L0,-6 L9,0" stroke="#1f5fa8" stroke-width="2.5" fill="none"/>
-      </g>
-      <text x="190" y="14" font-size="12" fill="#333" id="tipText">gáo lật: 0 lần</text>
-
-      <!-- tấm pin mặt trời -->
-      <polygon points="185,62 385,22 388,36 188,76" fill="#16215e" stroke="#0b1030"/>
-      <line x1="230" y1="70" x2="230" y2="80" stroke="#333" stroke-width="2"/>
-      <line x1="345" y1="47" x2="345" y2="80" stroke="#333" stroke-width="2"/>
-
-      <!-- đai ôm cột + hộp IP65 -->
-      <rect x="136" y="92" width="24" height="9" fill="none" stroke="#333" stroke-width="2"/>
-      <rect x="136" y="150" width="24" height="9" fill="none" stroke="#333" stroke-width="2"/>
-      <line x1="160" y1="96" x2="190" y2="96" stroke="#999" stroke-width="4"/>
-      <line x1="160" y1="154" x2="190" y2="154" stroke="#999" stroke-width="4"/>
-      <rect x="190" y="80" width="190" height="95" rx="3" fill="#f3f4f5" stroke="#111" stroke-width="3"/>
-      <!-- LCD -->
-      <rect x="208" y="90" width="132" height="38" fill="#bfeec0" stroke="#333"/>
-      <text id="lcd1" x="214" y="105" font-family="Menlo,Consolas,monospace" font-size="12" fill="#123">H=  0.0cm SAFE</text>
-      <text id="lcd2" x="214" y="121" font-family="Menlo,Consolas,monospace" font-size="12" fill="#123">R=  0mm   WiFi</text>
-      <!-- 3 đèn -->
-      <circle id="ledG" cx="222" cy="152" r="9" stroke="#222"/>
-      <circle id="ledY" cx="248" cy="152" r="9" stroke="#222"/>
-      <circle id="ledR" cx="274" cy="152" r="9" stroke="#222"/>
-      <!-- còi -->
-      <circle cx="350" cy="150" r="15" fill="#ddd" stroke="#333"/>
-      <circle cx="350" cy="150" r="8" fill="none" stroke="#333"/>
-      <circle cx="350" cy="150" r="3" fill="#333"/>
-      <g id="sirenWaves" fill="none" stroke="#d22d2d" stroke-width="2.5" opacity="0">
-        <path d="M372,136 a20,20 0 0 1 0,28"/><path d="M382,128 a32,32 0 0 1 0,44"/><path d="M392,120 a44,44 0 0 1 0,60"/>
-      </g>
-      <text id="muteIcon" x="342" y="128" font-size="13" opacity="0">🔇</text>
-      <!-- ốc siết cáp -->
-      <g fill="#444"><rect x="212" y="175" width="10" height="7"/><rect x="242" y="175" width="10" height="7"/><rect x="272" y="175" width="10" height="7"/><rect x="302" y="175" width="10" height="7"/></g>
-      <!-- WiFi -->
-      <g id="wifiIcon" transform="translate(372,72)">
-        <path d="M-10,0 a14,14 0 0 1 20,0" fill="none" stroke="#1f5fa8" stroke-width="2.4"/>
-        <path d="M-6,4 a8,8 0 0 1 12,0" fill="none" stroke="#1f5fa8" stroke-width="2.4"/>
-        <circle cx="0" cy="8" r="2" fill="#1f5fa8"/>
-        <line id="wifiX" x1="-11" y1="-6" x2="11" y2="12" stroke="#d22d2d" stroke-width="3" opacity="0"/>
-      </g>
-
-      <!-- cánh tay + cảm biến siêu âm -->
-      <line x1="156" y1="186" x2="574" y2="186" stroke="#999" stroke-width="5"/>
-      <path d="M307,182 C307,215 450,190 556,186" fill="none" stroke="#111" stroke-width="2"/>
-      <rect x="546" y="180" width="26" height="16" fill="#aaa" stroke="#333"/>
-      <rect x="551" y="196" width="16" height="5" fill="#777"/>
-
-      <!-- tia siêu âm -->
-      <line id="beamL" x1="553" y1="201" x2="545" y2="480" stroke="#e07b22" stroke-dasharray="5 4" stroke-width="1.5"/>
-      <line id="beamR" x1="565" y1="201" x2="573" y2="480" stroke="#e07b22" stroke-dasharray="5 4" stroke-width="1.5"/>
-      <path id="pulse" d="M546,0 q13,7 26,0" fill="none" stroke="#e07b22" stroke-width="2.5"/>
-
-      <!-- nước -->
-      <g id="waterG">
-        <rect id="water" x="0" y="500" width="760" height="0" fill="#7fa8e8" opacity="0.55"/>
-        <path id="waves" d="" fill="none" stroke="#3d6fd1" stroke-width="2"/>
-      </g>
-
-      <!-- kích thước -->
-      <line x1="580" y1="200" x2="660" y2="200" stroke="#555" stroke-width="1"/>
-      <line x1="640" y1="202" x2="640" y2="498" stroke="#333" marker-start="url(#arr)" marker-end="url(#arr)"/>
-      <text x="648" y="350" font-size="13" fill="#333">200 cm</text>
-      <line id="dLine" x1="604" y1="202" x2="604" y2="498" stroke="#e07b22" stroke-width="1.5" marker-start="url(#arr)" marker-end="url(#arr)"/>
-      <text id="dText" x="590" y="350" font-size="13" fill="#b4560c" text-anchor="end" font-style="italic">d</text>
-      <line id="hLine" x1="700" y1="498" x2="700" y2="498" stroke="#1d3fa0" stroke-width="1.8" marker-start="url(#arr)" marker-end="url(#arr)"/>
-      <text id="hText" x="708" y="495" font-size="13" fill="#1d3fa0" font-weight="bold">H</text>
-
-      <!-- thước mức ngưỡng -->
-      <g font-size="11" fill="#666">
-        <line x1="420" y1="470" x2="760" y2="470" stroke="#e2b300" stroke-dasharray="3 5"/><text x="424" y="467">20 cm</text>
-        <line x1="420" y1="447.5" x2="760" y2="447.5" stroke="#f07c12" stroke-dasharray="3 5"/><text x="424" y="444">35 cm</text>
-        <line x1="420" y1="425" x2="760" y2="425" stroke="#d22d2d" stroke-dasharray="3 5"/><text x="424" y="422">50 cm</text>
-      </g>
-    </svg>
-
-    <div class="stats">
-      <div class="stat"><small>Mức ngập</small><b><span id="lvlBadge" class="badge">SAFE</span></b></div>
-      <div class="stat"><small>Mực nước H = 200 − d</small><b id="hVal">0.0 cm</b></div>
-      <div class="stat"><small>Khoảng cách đo d</small><b id="dVal">200.0 cm</b></div>
-      <div class="stat"><small>Cường độ mưa</small><b id="rVal">0 mm/h</b></div>
-      <div class="stat"><small>Lượng mưa tích lũy</small><b id="rainTot">0.0 mm</b></div>
-      <div class="stat"><small>Gửi tiếp sau</small><b id="nextSend">–</b></div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <h2>Đường đi của dữ liệu</h2>
-    <div class="pipe" id="pipe">
-      <div class="node" id="nStation"><b>Trạm ESP32</b><span id="bufInfo">bộ đệm: 0</span></div>
-      <div class="node" id="nMqtt"><b>MQTT</b>WiFi / 4G</div>
-      <div class="node" id="nTb"><b>ThingsBoard</b>lưu + rule chain</div>
-      <div class="node" id="nWeb"><b>Web + Discord</b>bản đồ, cảnh báo</div>
-    </div>
-    <div class="row" style="margin-top:10px;font-size:13px;color:var(--muted)">
-      Bản tin đã gửi: <b id="sentCnt" style="color:var(--ink)">0</b> &nbsp;·&nbsp;
-      ThingsBoard đã nhận: <b id="recvCnt" style="color:var(--ink)">0</b>
-    </div>
-    <div class="log" id="log"></div>
-  </div>
-</section>
-
-<!-- ======================= CỘT PHẢI ======================= -->
-<section>
-  <div class="card">
-    <h2>Điều khiển mô phỏng</h2>
-    <div class="row">
-      <button class="primary" id="playBtn">⏸ Tạm dừng</button>
-      <label>Kịch bản</label>
+    <!-- ===================== ĐIỀU KHIỂN ===================== -->
+    <div class="panel bar">
+      <button class="btn pri" id="playBtn">⏸ Tạm dừng</button>
+      <button class="btn" id="resetBtn">↺ Chạy lại</button>
       <select id="scenario">
+        <option value="storm" selected>Kịch bản: mưa lớn buổi chiều</option>
+        <option value="tide">Kịch bản: mưa trùng triều cường</option>
         <option value="manual">Tự chỉnh mưa / triều</option>
-        <option value="storm" selected>Mưa lớn chiều (3 giờ)</option>
-        <option value="tide">Mưa trùng triều cường</option>
       </select>
-      <button id="resetBtn">↺ Chạy lại</button>
-    </div>
-    <div class="row">
-      <label>Tốc độ</label>
       <select id="speed">
-        <option value="30">×30</option><option value="60" selected>×60 (1 giây = 1 phút)</option><option value="120">×120</option>
+        <option value="1">×1 (thời gian thật)</option>
+        <option value="10">×10</option>
+        <option value="30">×30</option>
+        <option value="60" selected>×60 (1 s = 1 phút)</option>
       </select>
-      <label>Giờ mô phỏng: <b id="clock" style="color:var(--ink)">16:00:00</b></label>
+      <span class="clock" id="clock">16:00:00</span>
+      <span class="sep"></span>
+      <label>Mưa <b id="rainSlV">0</b> mm/h</label><input type="range" id="rainSl" min="0" max="120" value="0">
+      <label>Triều <b id="tideSlV">0.80</b> m</label><input type="range" id="tideSl" min="0" max="200" value="80">
+      <span class="sep"></span>
+      <span style="display:inline-flex;gap:8px;align-items:center;white-space:nowrap"><label>Sự cố:</label>
+      <button class="btn" id="netBtn">📶 Cắt mạng</button>
+      <button class="btn" id="faultBtn">🧱 Che cảm biến</button></span>
     </div>
-    <div class="row">
-      <label style="width:110px">Mưa (mm/h)</label>
-      <input type="range" id="rainSl" min="0" max="120" value="0"><b id="rainSlV">0</b>
-    </div>
-    <div class="row">
-      <label style="width:110px">Triều (m)</label>
-      <input type="range" id="tideSl" min="0" max="200" value="80"><b id="tideSlV">0.80</b>
-      <small style="color:var(--muted)">(trên 1,2 m nước tràn ngược qua cống)</small>
-    </div>
-    <div class="row">
-      <label><input type="checkbox" id="wifiChk" checked> Có mạng WiFi</label>
-    </div>
-    <h2 style="margin-top:12px">Trang quản trị (lệnh từ xa)</h2>
-    <div class="row">
-      <button id="testBtn">🔔 Thử còi</button>
-      <button id="muteBtn">🔇 Tắt còi</button>
-      <label>Ngưỡng CRITICAL</label>
-      <select id="critSel"><option>45</option><option selected>50</option><option>55</option></select>
-      <span style="font-size:12px;color:var(--muted)">cm</span>
-    </div>
-    <div style="font-size:12.5px;color:var(--muted)" id="cmdResult">Lệnh chỉ tới được trạm khi trạm có mạng.</div>
-  </div>
 
-  <div class="card" style="margin-top:16px">
-    <h2>Web cho người dân</h2>
-    <div class="grid2">
+    <!-- ===================== ĐANG XẢY RA ===================== -->
+    <div class="panel caption" id="cap">
+      <span class="pill" id="capPill">SAFE</span>
       <div>
-        <div class="mapbox">
-          <div class="river"></div>
-          <div class="road" style="left:0;top:95px;width:100%;height:6px"></div>
-          <div class="road" style="left:45%;top:0;width:6px;height:100%"></div>
-          <div class="mapdot" id="mapDot"></div>
-          <div class="maplabel" id="mapLbl">VN-HCM-017</div>
+        <div class="big" id="capBig">Trời khô, trạm gửi số đo 30 s một lần.</div>
+        <div class="sub" id="capSub">Đèn xanh. Mỗi giây trạm đo một lần nhưng chỉ gửi khi tới chu kỳ hoặc khi đổi mức.</div>
+      </div>
+    </div>
+
+    <main>
+      <!-- ===================== CỘT TRÁI ===================== -->
+      <div class="col">
+        <div class="panel pad">
+          <div class="ph"><h3>Tại hiện trường</h3><small>hình cắt ngang · tỷ lệ 1,5 px / cm</small></div>
+          <svg id="scene" viewBox="0 0 760 540" font-family="Be Vietnam Pro">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style="stop-color:var(--sky1)" /><stop offset="1" style="stop-color:var(--sky2)" />
+              </linearGradient>
+              <marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="var(--ink3)" /></marker>
+              <marker id="arrO" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="var(--warn)" /></marker>
+              <marker id="arrB" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="var(--a1)" /></marker>
+            </defs>
+            <rect id="skyRect" x="0" y="0" width="760" height="500" fill="url(#sky)" />
+            <!-- nhà phía sau -->
+            <g fill="var(--city)">
+              <rect x="410" y="250" width="70" height="250" /><rect x="486" y="300" width="56" height="200" />
+              <rect x="620" y="270" width="90" height="230" /><rect x="712" y="320" width="48" height="180" />
+              <rect x="0" y="330" width="40" height="170" />
+            </g>
+            <g fill="var(--sky2)" opacity=".5">
+              <rect x="422" y="266" width="12" height="14" /><rect x="452" y="266" width="12" height="14" /><rect x="422" y="296" width="12" height="14" /><rect x="452" y="326" width="12" height="14" />
+              <rect x="636" y="288" width="14" height="14" /><rect x="672" y="288" width="14" height="14" /><rect x="636" y="320" width="14" height="14" />
+            </g>
+            <g id="rain"></g>
+
+            <!-- mặt đường + cống -->
+            <rect x="0" y="500" width="760" height="40" fill="var(--road)" />
+            <line x1="0" y1="500" x2="760" y2="500" stroke="var(--ink3)" stroke-width="2" />
+            <rect x="40" y="500" width="70" height="20" fill="var(--ink4)" />
+            <g stroke="var(--road)" stroke-width="3"><line x1="52" y1="503" x2="52" y2="517" /><line x1="66" y1="503" x2="66" y2="517" /><line x1="80" y1="503" x2="80" y2="517" /><line x1="94" y1="503" x2="94" y2="517" /></g>
+            <text x="75" y="534" font-size="11" text-anchor="middle" fill="var(--ink3)">miệng cống</text>
+
+            <!-- xe máy tham chiếu (bánh ~ 45 cm) -->
+            <g transform="translate(250,0)" opacity=".85">
+              <circle cx="0" cy="466" r="32" fill="none" stroke="var(--ink3)" stroke-width="6" />
+              <circle cx="120" cy="466" r="32" fill="none" stroke="var(--ink3)" stroke-width="6" />
+              <path d="M0 466 L40 420 L95 420 L120 466" fill="none" stroke="var(--ink3)" stroke-width="6" />
+              <path d="M30 420 L18 380 L-4 380" fill="none" stroke="var(--ink3)" stroke-width="5" />
+              <rect x="55" y="400" width="55" height="14" rx="6" fill="var(--ink3)" />
+              <text x="60" y="372" font-size="11" text-anchor="middle" fill="var(--ink3)">xe máy · trục bánh ≈ 35 cm</text>
+            </g>
+
+            <!-- cột đèn -->
+            <rect x="140" y="40" width="16" height="460" fill="var(--pole)" />
+            <!-- phễu mưa -->
+            <polygon points="116,4 180,4 162,32 134,32" fill="var(--box)" stroke="var(--box-line)" stroke-width="2" />
+            <rect x="134" y="32" width="28" height="9" fill="var(--box)" stroke="var(--box-line)" />
+            <g id="bucket" transform="translate(148,24)"><path d="M-9,0 L0,-6 L9,0" stroke="var(--a1)" stroke-width="2.5" fill="none" /></g>
+            <text x="188" y="18" font-size="12" fill="var(--ink2)" id="tipText">gáo lật: 0 lần (0,2 mm/lần)</text>
+            <!-- pin mặt trời -->
+            <polygon points="190,62 390,24 393,38 193,76" fill="#1e3a8a" stroke="#0b1030" />
+            <line x1="235" y1="70" x2="235" y2="80" stroke="var(--box-line)" stroke-width="2" />
+            <line x1="350" y1="48" x2="350" y2="80" stroke="var(--box-line)" stroke-width="2" />
+            <!-- hộp IP65 -->
+            <line x1="156" y1="96" x2="190" y2="96" stroke="var(--pole)" stroke-width="5" />
+            <line x1="156" y1="154" x2="190" y2="154" stroke="var(--pole)" stroke-width="5" />
+            <rect x="190" y="80" width="200" height="98" rx="6" fill="var(--box)" stroke="var(--box-line)" stroke-width="2.5" />
+            <rect x="204" y="90" width="140" height="40" rx="3" fill="var(--lcd)" stroke="var(--box-line)" />
+            <text id="lcd1" x="210" y="106" font-family="JetBrains Mono" font-size="12" fill="var(--lcd-ink)">H=  0.0cm SAFE</text>
+            <text id="lcd2" x="210" y="123" font-family="JetBrains Mono" font-size="12" fill="var(--lcd-ink)">R=  0mm/h MQTT</text>
+            <circle id="ledG" cx="220" cy="154" r="9" stroke="var(--box-line)" />
+            <circle id="ledY" cx="246" cy="154" r="9" stroke="var(--box-line)" />
+            <circle id="ledR" cx="272" cy="154" r="9" stroke="var(--box-line)" />
+            <circle cx="356" cy="152" r="15" fill="var(--sky2)" stroke="var(--box-line)" />
+            <circle cx="356" cy="152" r="7" fill="none" stroke="var(--box-line)" />
+            <g id="sirenWaves" fill="none" stroke="var(--a2)" stroke-width="2.5" opacity="0">
+              <path d="M378,138 a20,20 0 0 1 0,28" /><path d="M388,130 a32,32 0 0 1 0,44" /><path d="M398,122 a44,44 0 0 1 0,60" />
+            </g>
+            <text id="muteIcon" x="346" y="130" font-size="13" opacity="0">🔇</text>
+            <g id="netIcon" transform="translate(376,70)">
+              <path d="M-10,0 a14,14 0 0 1 20,0" fill="none" stroke="var(--a1)" stroke-width="2.4" />
+              <path d="M-6,4 a8,8 0 0 1 12,0" fill="none" stroke="var(--a1)" stroke-width="2.4" />
+              <circle cx="0" cy="8" r="2" fill="var(--a1)" />
+              <line id="netX" x1="-11" y1="-6" x2="11" y2="12" stroke="var(--a2)" stroke-width="3" opacity="0" />
+            </g>
+            <text x="290" y="194" font-size="11" text-anchor="middle" fill="var(--ink3)">ESP32 · hộp IP65</text>
+
+            <!-- cần + cảm biến siêu âm -->
+            <line x1="156" y1="196" x2="574" y2="196" stroke="var(--pole)" stroke-width="5" />
+            <rect x="546" y="186" width="26" height="14" rx="2" fill="var(--pole)" stroke="var(--box-line)" />
+            <circle cx="553" cy="201" r="4" fill="var(--box-line)" /><circle cx="565" cy="201" r="4" fill="var(--box-line)" />
+            <rect id="cover" x="540" y="200" width="38" height="12" rx="3" fill="#a16207" opacity="0" />
+            <text x="559" y="180" font-size="11" text-anchor="middle" fill="var(--ink3)">JSN-SR04T</text>
+            <line id="beamL" x1="553" y1="205" x2="545" y2="480" stroke="var(--warn)" stroke-dasharray="5 4" stroke-width="1.5" />
+            <line id="beamR" x1="565" y1="205" x2="573" y2="480" stroke="var(--warn)" stroke-dasharray="5 4" stroke-width="1.5" />
+            <path id="pulse" d="" fill="none" stroke="var(--warn)" stroke-width="2.5" />
+
+            <!-- nước -->
+            <rect id="water" x="0" y="500" width="760" height="0" fill="var(--water)" />
+            <path id="waves" d="" fill="none" stroke="var(--wave)" stroke-width="2" />
+
+            <!-- ngưỡng -->
+            <g font-size="11" font-family="JetBrains Mono">
+              <line x1="400" y1="470" x2="600" y2="470" stroke="var(--a3)" stroke-dasharray="3 5" /><text x="404" y="466" fill="var(--a3)">ALERT 20</text>
+              <line x1="400" y1="447.5" x2="600" y2="447.5" stroke="var(--warn)" stroke-dasharray="3 5" /><text x="404" y="443" fill="var(--warn)">WARNING 35</text>
+              <line id="critLine" x1="400" y1="425" x2="600" y2="425" stroke="var(--a2)" stroke-dasharray="3 5" /><text id="critTxt" x="404" y="421" fill="var(--a2)">CRITICAL 50</text>
+            </g>
+
+            <!-- kích thước -->
+            <line x1="646" y1="205" x2="646" y2="496" stroke="var(--ink3)" marker-start="url(#arr)" marker-end="url(#arr)" />
+            <text x="652" y="300" font-size="12" fill="var(--ink3)">200 cm</text>
+            <line id="dLine" x1="610" y1="205" x2="610" y2="496" stroke="var(--warn)" stroke-width="1.6" marker-start="url(#arrO)" marker-end="url(#arrO)" />
+            <text id="dText" x="602" y="350" font-size="13" fill="var(--warn)" text-anchor="end" font-weight="700">d</text>
+            <line id="hLine" x1="700" y1="496" x2="700" y2="496" stroke="var(--a1)" stroke-width="2" marker-start="url(#arrB)" marker-end="url(#arrB)" />
+            <text id="hText" x="706" y="495" font-size="13" fill="var(--a1)" font-weight="800">H</text>
+          </svg>
         </div>
-        <div class="legend"><i style="background:var(--safe)"></i>An toàn<i style="background:var(--alert)"></i>Chú ý<i style="background:var(--warn)"></i>Nguy hiểm<br><i style="background:var(--crit)"></i>Ngập nặng<i style="background:var(--off)"></i>Mất kết nối</div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Bên trong trạm, mỗi giây một lần</h3><small>core/src/flood_station.cpp · classifier.cpp</small></div>
+          <div class="brain">
+            <div class="bx"><div class="k">① đo 5 mẫu d</div><div class="samples" id="samples"></div><div class="d">trung vị bỏ được mẫu sai (rác trôi, sóng)</div></div>
+            <span class="arrow">→</span>
+            <div class="bx"><div class="k">② mực nước</div><div class="v" id="hVal">0.0 cm</div><div class="d" id="hCalc">H = 200 − 200.0</div></div>
+            <span class="arrow">→</span>
+            <div class="bx"><div class="k">③ phân loại</div><div class="v" id="lvVal">SAFE</div><div class="d">20 / 35 / <span id="critShow">50</span> cm · trễ 2 cm</div></div>
+            <span class="arrow">→</span>
+            <div class="bx"><div class="k">④ gửi</div><div class="v" id="nextSend">30 s</div><div class="pbar"><i id="sendBar"></i></div><div class="d" id="every">chu kỳ 30 s · đổi mức gửi ngay</div></div>
+          </div>
+        </div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Nhật ký</h3><small>trạm · ThingsBoard · backend · quản trị</small></div>
+          <div class="log" id="log"></div>
+        </div>
       </div>
-      <div>
-        <canvas id="chart" width="520" height="300"></canvas>
-        <div class="legend">Mực nước ThingsBoard nhận được (3 giờ gần nhất)</div>
+
+      <!-- ===================== CỘT PHẢI ===================== -->
+      <div class="col">
+        <div class="panel pad">
+          <div class="ph"><h3>Đường đi của số đo</h3><small>MQTT QoS 1 · v1/devices/me/telemetry</small></div>
+          <div class="pipe" id="pipe">
+            <div class="wire"></div>
+            <div class="node" id="nSt"><b>Trạm</b><span id="bufInfo">bộ đệm: 0</span></div>
+            <div class="node" id="nMq"><b>MQTT</b>cổng 1883</div>
+            <div class="node" id="nTb"><b>ThingsBoard</b>lưu + rule chain</div>
+            <div class="node" id="nBe"><b>Backend</b>REST mỗi 1 s</div>
+            <div class="node" id="nWeb"><b>Web</b>/ws/live</div>
+          </div>
+          <div class="counts">
+            <span>trạm đã gửi <b id="sentCnt">0</b></span>
+            <span>ThingsBoard đã nhận <b id="recvCnt">0</b></span>
+            <span>lần cuối nhận <b id="lastRecv">–</b></span>
+          </div>
+        </div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Gói tin vừa gửi</h3><small id="pktWhy">–</small></div>
+          <pre id="payload"></pre>
+        </div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Người dân thấy trên web</h3><small>backend đọc ThingsBoard · quá 120 s không có số đo → OFFLINE</small></div>
+          <div class="web">
+            <div class="webcard">
+              <div style="font-size:12px;color:var(--ink3)">VN-HCM-001</div>
+              <div style="font-weight:800;font-size:18px"><span class="dot" id="webDot"></span><span id="webLv">–</span></div>
+              <div style="font-size:13px;color:var(--ink2)" id="webH">chưa có dữ liệu</div>
+              <div style="font-size:12px;color:var(--ink3)" id="webAge"></div>
+            </div>
+            <canvas id="chart" width="640" height="300"></canvas>
+          </div>
+        </div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Discord #canh-bao-ngap</h3><small>rule chain: lọc ≥ 50 cm → tạo alarm → webhook</small></div>
+          <div class="discord" id="discord"><span style="opacity:.6">Chưa có cảnh báo.</span></div>
+          <div class="alarm">
+            <span>Alarm "Critical Flood" trên ThingsBoard: <b id="alarmSt" style="color:var(--ok)">không có</b></span>
+            <button class="btn" id="clearBtn">Clear alarm</button>
+          </div>
+          <p class="note">Rule chain chỉ đi tiếp khi alarm vừa được <i>Created</i>. Alarm còn ACTIVE thì các số đo ≥ 50 cm sau đó chỉ cập nhật alarm, không gửi Discord lần nữa; rule chain cũng không tự clear.</p>
+        </div>
+
+        <div class="panel pad">
+          <div class="ph"><h3>Quản trị gửi lệnh xuống trạm</h3><small>RPC · shared attributes</small></div>
+          <div class="admin">
+            <button class="btn vi" id="getBtn">getStatus</button>
+            <button class="btn vi" id="testBtn">🔔 testSiren</button>
+            <button class="btn vi" id="muteBtn">🔇 muteSiren</button>
+            <label style="font-size:12.5px;color:var(--ink3);margin-left:6px">critical_cm</label>
+            <select id="critSel"><option>45</option><option selected>50</option><option>55</option></select>
+          </div>
+          <div class="result" id="cmdResult">Lệnh đi ngược chiều: ThingsBoard đẩy xuống qua kết nối MQTT trạm đang giữ.</div>
+        </div>
       </div>
-    </div>
+    </main>
   </div>
 
-  <div class="card" style="margin-top:16px">
-    <h2>Kênh Discord #canh-bao-ngap</h2>
-    <div class="discord" id="discord"><span style="opacity:.6">Chưa có cảnh báo.</span></div>
-  </div>
+  <script>
+    // ===================== HẰNG SỐ (khớp core/include/flood/types.hpp) =====================
+    const MOUNT = 200, SCALE = 1.5, GROUND = 500, SENSOR_Y = 205;
+    const LEVELS = ['SAFE', 'ALERT', 'WARNING', 'CRITICAL'];
+    const INTERVAL = { SAFE: 30, ALERT: 10, WARNING: 5, CRITICAL: 2, SENSOR_FAULT: 2 };
+    const HYST = 2, MAX_ERR = 5, OFFLINE_AFTER = 120, RULE_CRIT = 50;
+    const COL = { SAFE: 'var(--ok)', ALERT: 'var(--a3)', WARNING: 'var(--warn)', CRITICAL: 'var(--a2)', SENSOR_FAULT: 'var(--vi)', OFFLINE: 'var(--ink4)' };
+    const K_RAIN = 0.0375, K_TIDE = 2.5, K_DRAIN = 0.05, TIDE_T0 = 1.2;   // mô hình bể chứa đơn giản (theo phút)
+    const $ = id => document.getElementById(id);
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-  <div class="card" style="margin-top:16px">
-    <h2>Trạm hoạt động thế nào?</h2>
-    <ol class="steps">
-      <li>Cảm biến siêu âm đo khoảng cách <i>d</i> tới mặt nước; mực nước <b>H = 200 − d</b>.</li>
-      <li>Phễu đo mưa: mỗi lần gáo lật = 0,2 mm mưa.</li>
-      <li>Trạm tự phân loại 4 mức (20 / 35 / 50 cm) và bật đèn, còi, màn hình <b>ngay tại chỗ</b>, kể cả khi mất mạng.</li>
-      <li>Nước càng cao gửi càng dày: 60 s → 10 s → 5 s → 2 s; đổi mức là gửi ngay.</li>
-      <li>Mất mạng: trạm giữ dữ liệu trong bộ đệm, có mạng lại thì gửi bù.</li>
-      <li>ThingsBoard tạo cảnh báo khi H ≥ ngưỡng CRITICAL, gửi <b>đúng 1 tin</b> Discord mỗi lần ngập; im lặng quá 2 phút thì báo trạm mất kết nối.</li>
-    </ol>
-  </div>
-</section>
-</main>
-
-<script>
-// ===================== THAM SỐ =====================
-const SCALE = 1.5;             // px trên 1 cm
-const GROUND = 500, SENSOR_Y = GROUND - 200 * SCALE;
-const LEVELS = ["SAFE", "ALERT", "WARNING", "CRITICAL"];
-const COLORS = { SAFE:"#2e9e44", ALERT:"#e2b300", WARNING:"#f07c12", CRITICAL:"#d22d2d", OFFLINE:"#9aa3ad" };
-const INTERVAL = { SAFE:60, ALERT:10, WARNING:5, CRITICAL:2 };   // giây
-const HYST = 3;
-const K_RAIN = 0.0375, K_TIDE = 2.5, K_DRAIN = 0.05, TIDE_T0 = 1.2; // mô hình bể chứa (theo phút)
-const $ = id => document.getElementById(id);
-
-// ===================== TRẠNG THÁI =====================
-let S;
-function resetState() {
-  S = {
-    t: 16 * 3600, t0: 16 * 3600, running: true,
-    H: 0, rain: 0, tide: 0.8, rainAcc: 0, tips: 0, tipFrac: 0,
-    samples: [], dMed: 200, Hmeas: 0,
-    level: "SAFE", lastSend: -1e9, sent: 0, recv: 0, buffer: [],
-    muted: false, testUntil: 0,
-    tbLastRecv: null, tbLastH: 0, alarmCrit: false, alarmOff: false, tbHist: [],
-    crit: +$("critSel").value,
-  };
-  $("log").innerHTML = ""; $("discord").innerHTML = '<span style="opacity:.6">Chưa có cảnh báo.</span>';
-  log("Trạm khởi động, kết nối ThingsBoard thành công.", "ok");
-}
-
-// ===================== KỊCH BẢN =====================
-function scenarioInputs(minutes) {
-  const sc = $("scenario").value;
-  if (sc === "manual") return null;
-  // mưa: tăng dần tới đỉnh ở phút 45, giữ tới phút 90, tắt dần tới phút 150
-  let r = 0;
-  if (minutes < 10) r = 0;
-  else if (minutes < 45) r = 95 * (minutes - 10) / 35;
-  else if (minutes < 90) r = 95 - 10 * Math.sin((minutes - 45) / 6);
-  else if (minutes < 150) r = 85 * (1 - (minutes - 90) / 60);
-  r = Math.max(0, r);
-  let tide = 0.8;
-  if (sc === "tide") { tide = 1.05 + 0.6 * Math.sin((minutes - 20) / 70 * Math.PI / 2); r *= 0.65; }
-  return { rain: r, tide };
-}
-
-// ===================== NHẬT KÝ =====================
-function clock(t) {
-  const s = Math.floor(t) % 86400, h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
-  return [h, m, ss].map(x => String(x).padStart(2, "0")).join(":");
-}
-function log(msg, cls = "") {
-  const d = document.createElement("div");
-  d.innerHTML = `<span class="t">[${clock(S.t)}]</span> <span class="${cls}">${msg}</span>`;
-  $("log").appendChild(d); $("log").scrollTop = 1e9;
-}
-function discord(html, cls = "") {
-  const box = $("discord");
-  if (box.querySelector("span")) box.innerHTML = "";
-  const d = document.createElement("div");
-  d.className = "msg " + cls;
-  d.innerHTML = `<div class="who">FloodSense Bot · ${clock(S.t)}</div>${html}`;
-  box.prepend(d);
-}
-
-// ===================== THIẾT BỊ =====================
-function classify(H, cur) {
-  const th = [20, 35, S.crit];
-  let lv = 0;
-  for (let i = 0; i < 3; i++) if (H >= th[i]) lv = i + 1;
-  const ci = LEVELS.indexOf(cur);
-  if (lv < ci && H >= th[ci - 1] - HYST) lv = ci;   // hysteresis khi nước rút
-  return LEVELS[lv];
-}
-function measure() {
-  const trueD = 200 - S.H;
-  let d = trueD + (Math.random() - 0.5);              // nhiễu ±0,5 cm
-  if (Math.random() < 0.02) d = trueD - 30 - Math.random() * 40;  // rác trôi qua → mẫu sai
-  S.samples.push(d); if (S.samples.length > 5) S.samples.shift();
-  const sorted = [...S.samples].sort((a, b) => a - b);
-  S.dMed = sorted[Math.floor(sorted.length / 2)];
-  S.Hmeas = Math.max(0, 200 - S.dMed);
-}
-function sendTelemetry(reason) {
-  const pkt = { t: S.t, H: S.Hmeas, level: S.level, rain: +S.rain.toFixed(1) };
-  S.sent++; S.lastSend = S.t;
-  if ($("wifiChk").checked) {
-    if (S.buffer.length) {
-      const n = S.buffer.length;
-      S.buffer.forEach(p => tbReceive(p, true)); S.buffer = [];
-      log(`Có mạng lại → gửi bù ${n} bản tin trong bộ đệm.`, "ok");
+    // ===================== TRẠNG THÁI =====================
+    let S;
+    function resetState() {
+      S = {
+        t: 16 * 3600, t0: 16 * 3600, running: S ? S.running : true,
+        H: 0, rain: 0, tide: .8, rainAcc: 0, rainSince: 0, tips: 0, tipFrac: 0,
+        samples: [], bad: [], dMed: MOUNT, Hm: 0, errs: 0, fault: false,
+        level: 'SAFE', lastSend: -1e9, sent: 0, recv: 0, buffer: [],
+        muted: false, testUntil: 0, crit: +$('critSel').value,
+        tbLast: null, webOff: false, tbHist: [], alarm: false, last: null, event: null,
+        online: !$('netBtn').classList.contains('on'), covered: $('faultBtn').classList.contains('on'),
+      };
+      $('log').innerHTML = '';
+      $('discord').innerHTML = '<span style="opacity:.6">Chưa có cảnh báo.</span>';
+      log('esp', 'Trạm khởi động, kết nối MQTT tới ThingsBoard bằng access token.', 'ok');
+      log('esp', 'Trạm subscribe v1/devices/me/rpc/request/+ và v1/devices/me/attributes để nhận lệnh.');
     }
-    tbReceive(pkt);
-    animatePacket(COLORS[S.level]);
-    if (reason) log(`Gửi ngay (${reason}): H=${pkt.H.toFixed(1)} cm, ${pkt.level}.`);
-  } else {
-    S.buffer.push(pkt);
-    if (S.buffer.length === 1) log("Mất mạng: lưu bản tin vào bộ đệm, đèn/còi vẫn chạy tại chỗ.", "warn");
-  }
-}
 
-// ===================== THINGSBOARD =====================
-function tbReceive(p, backfill = false) {
-  S.recv++; S.tbLastRecv = S.t; S.tbLastH = p.H;
-  S.tbHist.push({ t: p.t, H: p.H });
-  if (S.alarmOff) {
-    S.alarmOff = false;
-    log("ThingsBoard: trạm hoạt động lại, xóa cảnh báo mất kết nối.", "ok");
-    discord("✅ <b>VN-HCM-017</b> đã kết nối lại.", "ok");
-  }
-  if (!S.alarmCrit && p.H >= S.crit) {
-    S.alarmCrit = true;
-    log(`ThingsBoard: tạo cảnh báo NGẬP NGHIÊM TRỌNG (H=${p.H.toFixed(1)} cm).`, "crit");
-    discord(`🚨 <b>NGẬP NGHIÊM TRỌNG – VN-HCM-017</b><br>Mực nước <b>${p.H.toFixed(1)} cm</b> (ngưỡng ${S.crit}) – Q. Bình Thạnh<br>Mưa ${p.rain.toFixed(0)} mm/h`);
-  } else if (S.alarmCrit && p.H < S.crit - HYST) {
-    S.alarmCrit = false;
-    log(`ThingsBoard: nước rút (H=${p.H.toFixed(1)} cm), xóa cảnh báo.`, "ok");
-    discord(`✅ <b>VN-HCM-017</b> hết ngập nặng. Mực nước ${p.H.toFixed(1)} cm.`, "ok");
-  }
-}
-function tbCheckInactivity() {
-  if (S.tbLastRecv === null) return;
-  if (!S.alarmOff && S.t - S.tbLastRecv > 120) {
-    S.alarmOff = true;
-    log("ThingsBoard: quá 2 phút không có dữ liệu → cảnh báo TRẠM MẤT KẾT NỐI.", "crit");
-    discord("⚠️ <b>VN-HCM-017</b> mất kết nối quá 2 phút – cần kiểm tra trạm.", "off");
-  }
-}
-
-// ===================== MÔ PHỎNG =====================
-function stepSim(dt) {   // dt giây mô phỏng
-  const sc = scenarioInputs((S.t - S.t0) / 60);
-  if (sc) { S.rain = sc.rain; S.tide = sc.tide; $("rainSl").value = S.rain; $("tideSl").value = S.tide * 100; }
-  else { S.rain = +$("rainSl").value; S.tide = $("tideSl").value / 100; }
-
-  const dtm = dt / 60;
-  const dH = K_RAIN * S.rain + K_TIDE * Math.max(0, S.tide - TIDE_T0) - K_DRAIN * S.H;
-  S.H = Math.max(0, S.H + dH * dtm);
-
-  // gáo mưa
-  const mm = S.rain * dt / 3600;
-  S.rainAcc += mm; S.tipFrac += mm;
-  while (S.tipFrac >= 0.2) { S.tipFrac -= 0.2; S.tips++; tipAnim(); }
-
-  S.t += dt;
-}
-
-let lastMeasure = 0;
-function deviceTick() {
-  measure();
-  const newLv = classify(S.Hmeas, S.level);
-  if (newLv !== S.level) {
-    const up = LEVELS.indexOf(newLv) > LEVELS.indexOf(S.level);
-    log(`Trạm đổi mức: ${S.level} → <b>${newLv}</b> (H=${S.Hmeas.toFixed(1)} cm)`, up ? "crit" : "ok");
-    if (newLv !== "CRITICAL") S.muted = false;
-    S.level = newLv;
-    sendTelemetry("đổi mức");
-  } else if (S.t - S.lastSend >= INTERVAL[S.level]) {
-    sendTelemetry();
-  }
-  tbCheckInactivity();
-}
-
-// ===================== VẼ =====================
-const rainG = $("rain");
-const drops = Array.from({ length: 140 }, () => {
-  const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  l.setAttribute("stroke", "#5b7fbf"); l.setAttribute("stroke-width", "1.3"); l.setAttribute("opacity", ".7");
-  rainG.appendChild(l);
-  return { el: l, x: Math.random() * 760, y: Math.random() * 520 - 20, v: 6 + Math.random() * 4 };
-});
-function drawRain() {
-  const n = Math.round(drops.length * Math.min(1, S.rain / 100));
-  const waterY = GROUND - S.H * SCALE;
-  drops.forEach((d, i) => {
-    if (i >= n) { d.el.setAttribute("visibility", "hidden"); return; }
-    d.el.setAttribute("visibility", "visible");
-    d.y += d.v; d.x -= 1.2;
-    if (d.y > waterY || d.x < 0) { d.y = -20 - Math.random() * 40; d.x = Math.random() * 800; }
-    d.el.setAttribute("x1", d.x); d.el.setAttribute("y1", d.y);
-    d.el.setAttribute("x2", d.x + 2.5); d.el.setAttribute("y2", d.y + 11);
-  });
-  $("skyRect").setAttribute("opacity", S.rain > 30 ? 0.65 : 1);
-}
-let tipping = 0;
-function tipAnim() { tipping = 1; }
-
-let pulseT = 0, blink = 0;
-function drawScene(dtReal) {
-  const waterY = GROUND - S.H * SCALE;
-  $("water").setAttribute("y", waterY); $("water").setAttribute("height", S.H * SCALE);
-  let w = "";
-  if (S.H > 0.5) { for (let x = 0; x < 760; x += 40) w += `M${x},${waterY} q10,-4 20,0 q10,4 20,0 `; }
-  $("waves").setAttribute("d", w);
-  ["beamL", "beamR"].forEach(id => $(id).setAttribute("y2", waterY));
-  $("dLine").setAttribute("y2", waterY - 2);
-  $("dText").setAttribute("y", (SENSOR_Y + waterY) / 2);
-  $("hLine").setAttribute("y1", waterY + 2);
-  $("hLine").setAttribute("visibility", S.H > 3 ? "visible" : "hidden");
-  $("hText").setAttribute("y", Math.min(495, (waterY + GROUND) / 2 + 4));
-
-  // xung siêu âm đi xuống rồi về
-  pulseT = (pulseT + dtReal / 0.7) % 1;
-  const span = waterY - 201;
-  const y = 201 + span * (pulseT < 0.5 ? pulseT * 2 : 2 - pulseT * 2);
-  const wdt = 26 + (y - 201) * 0.06;
-  $("pulse").setAttribute("d", `M${559 - wdt / 2},${y} q${wdt / 2},${pulseT < .5 ? 7 : -7} ${wdt},0`);
-
-  // gáo lật
-  tipping = Math.max(0, tipping - dtReal * 3);
-  $("bucket").setAttribute("transform", `translate(148,22) rotate(${tipping > 0 ? (S.tips % 2 ? 25 : -25) * tipping : 0})`);
-  $("tipText").textContent = `gáo lật: ${S.tips} lần`;
-
-  // đèn
-  blink += dtReal;
-  const lv = S.level, on = Math.floor(blink * 2.5) % 2 === 0;
-  const testing = performance.now() < S.testUntil;
-  $("ledG").setAttribute("fill", lv === "SAFE" && !testing ? "#39d353" : "#2a4a30");
-  $("ledY").setAttribute("fill", (lv === "ALERT" || (lv === "WARNING" && on)) && !testing ? "#ffd400" : "#5a5320");
-  $("ledR").setAttribute("fill", lv === "CRITICAL" || testing ? "#ff3030" : "#5a2222");
-  const siren = testing || (lv === "CRITICAL" && !S.muted);
-  $("sirenWaves").setAttribute("opacity", siren ? (on ? 1 : 0.35) : 0);
-  $("muteIcon").setAttribute("opacity", lv === "CRITICAL" && S.muted && !testing ? 1 : 0);
-
-  // LCD
-  const short = { SAFE: "SAFE", ALERT: "ALRT", WARNING: "WARN", CRITICAL: "CRIT" }[lv];
-  $("lcd1").textContent = `H=${S.Hmeas.toFixed(1).padStart(5)}cm ${short}`;
-  $("lcd2").textContent = `R=${String(Math.round(S.rainAcc)).padStart(3)}mm  ${$("wifiChk").checked ? "WiFi" : "NoNet"}`;
-  $("wifiX").setAttribute("opacity", $("wifiChk").checked ? 0 : 1);
-  drawRain();
-}
-
-function drawPanel() {
-  $("clock").textContent = clock(S.t);
-  const b = $("lvlBadge"); b.textContent = S.level; b.style.background = COLORS[S.level];
-  $("hVal").textContent = S.Hmeas.toFixed(1) + " cm";
-  $("dVal").textContent = S.dMed.toFixed(1) + " cm";
-  $("rVal").textContent = Math.round(S.rain) + " mm/h";
-  $("rainTot").textContent = S.rainAcc.toFixed(1) + " mm";
-  $("nextSend").textContent = Math.max(0, INTERVAL[S.level] - (S.t - S.lastSend)).toFixed(0) + " s (chu kỳ " + INTERVAL[S.level] + " s)";
-  $("rainSlV").textContent = Math.round(S.rain);
-  $("tideSlV").textContent = S.tide.toFixed(2);
-  $("sentCnt").textContent = S.sent; $("recvCnt").textContent = S.recv;
-  $("bufInfo").textContent = "bộ đệm: " + S.buffer.length;
-  const online = $("wifiChk").checked;
-  $("nMqtt").classList.toggle("down", !online);
-
-  // bản đồ web: dựa trên dữ liệu ThingsBoard nhận được
-  const stale = S.tbLastRecv === null || S.t - S.tbLastRecv > 60;
-  const webLv = stale ? "OFFLINE" : classify(S.tbLastH, S.level);
-  const dot = $("mapDot");
-  dot.style.background = COLORS[webLv];
-  dot.classList.toggle("pulse", webLv === "CRITICAL");
-  $("mapLbl").textContent = stale ? "VN-HCM-017 · mất kết nối" : `VN-HCM-017 · ${S.tbLastH.toFixed(1)} cm`;
-  drawChart();
-}
-
-function drawChart() {
-  const c = $("chart"), g = c.getContext("2d"), W = c.width, Hh = c.height;
-  g.clearRect(0, 0, W, Hh);
-  const span = 3 * 3600, tEnd = Math.max(S.t, S.t0 + span), tStart = tEnd - span, maxH = 80;
-  const X = t => 40 + (t - tStart) / span * (W - 50), Y = h => Hh - 25 - h / maxH * (Hh - 40);
-  g.font = "18px sans-serif"; g.fillStyle = "#888";
-  [[20, "#e2b300"], [35, "#f07c12"], [S.crit, "#d22d2d"]].forEach(([h, col]) => {
-    g.strokeStyle = col; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(40, Y(h)); g.lineTo(W - 10, Y(h)); g.stroke();
-    g.fillText(h, 4, Y(h) + 6);
-  });
-  g.setLineDash([]); g.strokeStyle = "#ccc"; g.beginPath(); g.moveTo(40, Y(0)); g.lineTo(W - 10, Y(0)); g.stroke();
-  g.fillText(clock(tStart).slice(0, 5), 40, Hh - 4); g.fillText(clock(tEnd).slice(0, 5), W - 60, Hh - 4);
-  const pts = S.tbHist.filter(p => p.t >= tStart);
-  g.strokeStyle = "#1f5fa8"; g.lineWidth = 3; g.beginPath();
-  pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.H)) : g.moveTo(X(p.t), Y(p.H)));
-  g.stroke(); g.lineWidth = 1;
-}
-
-// gói tin chạy trên đường ống
-let lastPacketAnim = 0;
-function animatePacket(color) {
-  const now = performance.now();
-  if (now - lastPacketAnim < 350) return;
-  lastPacketAnim = now;
-  const pipe = $("pipe"), w = pipe.clientWidth;
-  const p = document.createElement("div");
-  p.className = "packet"; p.style.background = color; p.style.left = "8%";
-  pipe.appendChild(p);
-  requestAnimationFrame(() => requestAnimationFrame(() => { p.style.left = "88%"; }));
-  setTimeout(() => { p.style.opacity = 0; }, 900);
-  setTimeout(() => p.remove(), 1300);
-}
-
-// ===================== VÒNG LẶP =====================
-let prev = performance.now();
-function loop(now) {
-  const dtReal = Math.min(0.1, (now - prev) / 1000); prev = now;
-  if (S.running) {
-    let simDt = dtReal * +$("speed").value;
-    while (simDt > 0) {
-      const h = Math.min(1, simDt);
-      stepSim(h); simDt -= h;
-      if (S.t - lastMeasure >= 1) { lastMeasure = S.t; deviceTick(); }
+    // ===================== KỊCH BẢN =====================
+    function scenario(min) {
+      const sc = $('scenario').value;
+      if (sc === 'manual') return null;
+      let r = 0;
+      if (min < 10) r = 0;
+      else if (min < 45) r = 95 * (min - 10) / 35;
+      else if (min < 90) r = 95 - 10 * Math.sin((min - 45) / 6);
+      else if (min < 150) r = 85 * (1 - (min - 90) / 60);
+      r = Math.max(0, r);
+      let tide = .8;
+      if (sc === 'tide') { tide = 1.05 + .6 * Math.sin((min - 20) / 70 * Math.PI / 2); r *= .65; }
+      return { rain: r, tide };
     }
-  }
-  drawScene(S.running ? dtReal : 0);
-  drawPanel();
-  requestAnimationFrame(loop);
-}
 
-// ===================== SỰ KIỆN =====================
-$("playBtn").onclick = () => { S.running = !S.running; $("playBtn").textContent = S.running ? "⏸ Tạm dừng" : "▶ Chạy"; };
-$("resetBtn").onclick = () => { resetState(); lastMeasure = S.t; };
-$("scenario").onchange = () => {
-  const manual = $("scenario").value === "manual";
-  $("rainSl").disabled = $("tideSl").disabled = !manual;
-  if (!manual) { resetState(); lastMeasure = S.t; }
-  log("Chọn kịch bản: " + $("scenario").selectedOptions[0].text);
-};
-$("wifiChk").onchange = () => {
-  if ($("wifiChk").checked) { log("WiFi có lại, trạm kết nối lại server.", "ok"); sendTelemetry(); }
-  else log("WiFi mất! Trạm vẫn đo và cảnh báo tại chỗ.", "warn");
-};
-function rpc(name, fn) {
-  if (!$("wifiChk").checked) { $("cmdResult").textContent = `${name}: trạm đang mất mạng, lệnh chưa tới được.`; log(`Web gửi lệnh "${name}" nhưng trạm offline.`, "warn"); return; }
-  animatePacket("#7a4fd1"); fn();
-}
-$("testBtn").onclick = () => rpc("Thử còi", () => {
-  S.testUntil = performance.now() + 3000;
-  $("cmdResult").textContent = "Thử còi: trạm phản hồi OK – còi và đèn đỏ bật 3 giây.";
-  log("Trang quản trị → trạm: THỬ CÒI. Trạm trả lời OK.");
-});
-$("muteBtn").onclick = () => rpc("Tắt còi", () => {
-  S.muted = true;
-  $("cmdResult").textContent = S.level === "CRITICAL" ? "Tắt còi: OK – đèn đỏ vẫn sáng, còi im." : "Tắt còi: OK (hiện còi không kêu).";
-  log("Trang quản trị → trạm: TẮT CÒI. Trạm trả lời OK.");
-});
-$("critSel").onchange = () => rpc("Đổi ngưỡng", () => {
-  S.crit = +$("critSel").value;
-  $("cmdResult").textContent = `Đổi ngưỡng CRITICAL = ${S.crit} cm: trạm áp dụng ngay.`;
-  log(`Trang quản trị → trạm: ngưỡng CRITICAL = ${S.crit} cm.`);
-});
+    // ===================== TIỆN ÍCH =====================
+    const clock = t => { const s = Math.floor(t) % 86400; return [s / 3600 | 0, (s / 60 | 0) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':'); };
+    const SRC = { esp: 'ESP32', tb: 'ThingsBoard', be: 'Backend', demo: 'Demo' };
+    function log(src, msg, cls = '') {
+      const d = document.createElement('div');
+      d.innerHTML = `<span class="t">[${clock(S.t)}]</span> <span class="src s-${src}">[${SRC[src]}]</span> <span class="${cls}">${msg}</span>`;
+      $('log').appendChild(d);
+      while ($('log').children.length > 200) $('log').firstChild.remove();
+      $('log').scrollTop = 1e9;
+    }
+    function note(big, sub, ms = 3500) { S.event = { big, sub, until: performance.now() + ms }; }
 
-resetState(); lastMeasure = S.t;
-$("rainSl").disabled = $("tideSl").disabled = true;
-requestAnimationFrame(loop);
-</script>
+    // ===================== TRẠM =====================
+    function rawLevel(h) { const th = [20, 35, S.crit]; let l = 0; th.forEach((x, i) => { if (h >= x) l = i + 1; }); return l; }
+    function classify(h, prev) {
+      if (prev === 'SENSOR_FAULT') prev = 'SAFE';
+      const raw = rawLevel(h), p = LEVELS.indexOf(prev);
+      return LEVELS[raw >= p ? raw : rawLevel(h + HYST)];
+    }
+    function measure() {
+      if (S.covered) {           // che cảm biến: không có tiếng vang dội về
+        S.errs++;
+        S.samples.push(null); S.bad.push(true);
+      } else {
+        S.errs = 0;
+        const trueD = MOUNT - S.H;
+        let d = trueD + (Math.random() - .5), bad = false;
+        if (Math.random() < .04) { d = trueD - 30 - Math.random() * 50; bad = true; }   // rác trôi qua
+        S.samples.push(d); S.bad.push(bad);
+      }
+      if (S.samples.length > 5) { S.samples.shift(); S.bad.shift(); }
+      const ok = S.samples.filter(x => x !== null).sort((a, b) => a - b);
+      if (ok.length) { S.dMed = ok[Math.floor(ok.length / 2)]; S.Hm = Math.max(0, MOUNT - S.dMed); }
+      S.fault = S.errs >= MAX_ERR;
+    }
+    function send(reason) {
+      const pkt = {
+        ts: S.t, H: S.Hm, d: S.dMed, level: S.level, rain: S.rain, since: S.rainSince, fault: S.fault, why: reason || 'tới chu kỳ',
+      };
+      S.rainSince = 0; S.sent++; S.lastSend = S.t; S.last = pkt;
+      if (S.online) {
+        if (S.buffer.length) {
+          const n = S.buffer.length;
+          log('esp', `Có mạng lại → gửi bù ${n} số đo trong bộ đệm, mỗi số đo mang đúng timestamp lúc đo.`, 'ok');
+          S.buffer.forEach(p => tbReceive(p, true)); S.buffer = [];
+          note('Có mạng lại: gửi bù số đo trong bộ đệm.', `${n} số đo đi lên ThingsBoard kèm timestamp gốc nên biểu đồ không bị hở.`);
+        }
+        if (reason) log('esp', `Trạm PUBLISH ngay (${reason}): H=${pkt.H.toFixed(1)} cm, ${pkt.level}.`);
+        packet(COL[S.level], 'up');
+        tbReceive(pkt);
+      } else {
+        S.buffer.push(pkt);
+        packet(COL[S.level], 'lost');
+        if (S.buffer.length === 1) log('esp', 'Không gửi được: số đo được giữ trong bộ đệm của trạm. Đèn, còi vẫn chạy tại chỗ.', 'warn');
+      }
+    }
+    function deviceTick() {
+      measure();
+      const newLv = S.fault ? 'SENSOR_FAULT' : classify(S.Hm, S.level);
+      if (newLv !== S.level) {
+        if (newLv === 'SENSOR_FAULT') {
+          log('esp', `Đọc lỗi ${MAX_ERR} lần liên tiếp → trạng thái <b>SENSOR_FAULT</b>, sensor_fault = true.`, 'crit');
+          note('Cảm biến lỗi: trạm báo SENSOR_FAULT.', 'Không đo được 5 lần liên tiếp. Trạm vẫn gửi 2 s một lần để server biết trạm còn sống nhưng số đo không tin được.');
+        } else if (S.level === 'SENSOR_FAULT') {
+          log('esp', 'Cảm biến đọc lại được, thoát SENSOR_FAULT.', 'ok');
+        } else {
+          const up = LEVELS.indexOf(newLv) > LEVELS.indexOf(S.level);
+          log('esp', `Trạm đổi mức ${S.level} → <b>${newLv}</b> (H=${S.Hm.toFixed(1)} cm).`, up ? 'crit' : 'ok');
+          if (up) note(`Nước lên ${S.Hm.toFixed(0)} cm: ${S.level} → ${newLv}.`, `Đổi mức là gửi ngay, không chờ chu kỳ. Từ giờ gửi mỗi ${INTERVAL[newLv]} s.`);
+          else note(`Nước rút: ${S.level} → ${newLv}.`, `Chỉ hạ mức khi nước xuống dưới ngưỡng ít nhất 2 cm, để đèn không nhấp nháy quanh ngưỡng.`);
+        }
+        if (newLv !== 'CRITICAL') S.muted = false;
+        S.level = newLv;
+        send('đổi mức');
+      } else if (S.t - S.lastSend >= INTERVAL[S.level]) send();
+    }
+
+    // ===================== THINGSBOARD =====================
+    function tbReceive(p, backfill = false) {
+      S.recv++; S.tbLast = p;
+      S.tbHist.push({ t: p.ts, H: p.H, fault: p.fault });
+      if (S.tbHist.length > 4000) S.tbHist.shift();
+      // rule chain: Check Post Telemetry → Filter (>= 50) → Create Alarm (Created) → Format → Discord
+      if (!p.fault && p.H >= RULE_CRIT) {
+        if (!S.alarm) {
+          S.alarm = true;
+          log('tb', `Rule chain: water_level_cm=${p.H.toFixed(1)} ≥ 50 → True → tạo alarm Critical Flood (Created) → gửi Discord.`, 'crit');
+          discordMsg(p);
+        }
+      }
+    }
+    function discordMsg(p) {
+      const box = $('discord');
+      if (box.querySelector('span[style]')) box.innerHTML = '';
+      const d = document.createElement('div');
+      d.className = 'msg';
+      d.innerHTML = `<div class="who">FloodSense Bot<i>${clock(S.t)}</i></div>🚨 <b>CẢNH BÁO NGẬP NGHIÊM TRỌNG</b><br>Trạm VN-HCM-001 · Gò Vấp – Tân Bình<br>Mực nước <b>${p.H.toFixed(1)} cm</b> · mưa ${p.rain.toFixed(0)} mm/h`;
+      box.prepend(d);
+    }
+
+    // ===================== MÔ PHỎNG VẬT LÝ =====================
+    function stepSim(dt) {
+      const sc = scenario((S.t - S.t0) / 60);
+      if (sc) { S.rain = sc.rain; S.tide = sc.tide; $('rainSl').value = S.rain; $('tideSl').value = S.tide * 100; }
+      else { S.rain = +$('rainSl').value; S.tide = $('tideSl').value / 100; }
+      const dH = K_RAIN * S.rain + K_TIDE * Math.max(0, S.tide - TIDE_T0) - K_DRAIN * S.H;
+      S.H = Math.max(0, S.H + dH * dt / 60);
+      const mm = S.rain * dt / 3600;
+      S.rainAcc += mm; S.tipFrac += mm;
+      while (S.tipFrac >= .2) { S.tipFrac -= .2; S.tips++; S.rainSince += .2; tipping = 1; }
+      S.t += dt;
+    }
+
+    // ===================== VẼ HIỆN TRƯỜNG =====================
+    const drops = Array.from({ length: 150 }, () => {
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      l.setAttribute('stroke', 'var(--a1)'); l.setAttribute('stroke-width', '1.3'); l.setAttribute('opacity', '.55');
+      $('rain').appendChild(l);
+      return { el: l, x: Math.random() * 760, y: Math.random() * 500, v: 6 + Math.random() * 4 };
+    });
+    let tipping = 0, pulseT = 0, blink = 0;
+    function drawScene(dtR) {
+      const wy = GROUND - S.H * SCALE;
+      $('water').setAttribute('y', wy); $('water').setAttribute('height', S.H * SCALE);
+      let w = '';
+      if (S.H > .5) for (let x = 0; x < 760; x += 40) w += `M${x},${wy} q10,-4 20,0 q10,4 20,0 `;
+      $('waves').setAttribute('d', w);
+      const n = Math.round(drops.length * Math.min(1, S.rain / 100));
+      drops.forEach((d, i) => {
+        if (i >= n) { d.el.setAttribute('visibility', 'hidden'); return; }
+        d.el.setAttribute('visibility', 'visible');
+        d.y += d.v * (dtR ? 1 : 0); d.x -= 1.2 * (dtR ? 1 : 0);
+        if (d.y > wy || d.x < 0) { d.y = -20 - Math.random() * 40; d.x = Math.random() * 800; }
+        d.el.setAttribute('x1', d.x); d.el.setAttribute('y1', d.y); d.el.setAttribute('x2', d.x + 2.5); d.el.setAttribute('y2', d.y + 11);
+      });
+      $('skyRect').setAttribute('opacity', S.rain > 30 ? .7 : 1);
+
+      // tia siêu âm
+      const covered = S.covered;
+      ['beamL', 'beamR'].forEach(id => { $(id).setAttribute('y2', wy); $(id).setAttribute('opacity', covered ? 0 : 1); });
+      $('cover').setAttribute('opacity', covered ? 1 : 0);
+      pulseT = (pulseT + dtR / .7) % 1;
+      const yy = SENSOR_Y + (wy - SENSOR_Y) * (pulseT < .5 ? pulseT * 2 : 2 - pulseT * 2), ww = 26 + (yy - SENSOR_Y) * .06;
+      $('pulse').setAttribute('d', covered ? '' : `M${559 - ww / 2},${yy} q${ww / 2},${pulseT < .5 ? 7 : -7} ${ww},0`);
+      $('dLine').setAttribute('y2', wy - 4); $('dText').setAttribute('y', (SENSOR_Y + wy) / 2);
+      $('hLine').setAttribute('y1', wy + 4); $('hLine').setAttribute('visibility', S.H > 4 ? 'visible' : 'hidden');
+      $('hText').setAttribute('y', Math.min(495, (wy + GROUND) / 2 + 4));
+      const cy = GROUND - S.crit * SCALE;
+      $('critLine').setAttribute('y1', cy); $('critLine').setAttribute('y2', cy);
+      $('critTxt').setAttribute('y', cy - 4); $('critTxt').textContent = `CRITICAL ${S.crit}`;
+
+      tipping = Math.max(0, tipping - dtR * 3);
+      $('bucket').setAttribute('transform', `translate(148,24) rotate(${tipping > 0 ? (S.tips % 2 ? 25 : -25) * tipping : 0})`);
+      $('tipText').textContent = `gáo lật: ${S.tips} lần (0,2 mm/lần)`;
+
+      blink += dtR;
+      const lv = S.level, on = Math.floor(blink * 2.5) % 2 === 0, testing = performance.now() < S.testUntil;
+      $('ledG').setAttribute('fill', lv === 'SAFE' && !testing ? '#22c55e' : '#1f3a29');
+      $('ledY').setAttribute('fill', !testing && (lv === 'ALERT' || ((lv === 'WARNING' || lv === 'SENSOR_FAULT') && on)) ? '#facc15' : '#4a4520');
+      $('ledR').setAttribute('fill', lv === 'CRITICAL' || testing ? '#ef4444' : '#4a1d1d');
+      const siren = testing || (lv === 'CRITICAL' && !S.muted);
+      $('sirenWaves').setAttribute('opacity', siren ? (on ? 1 : .35) : 0);
+      $('muteIcon').setAttribute('opacity', lv === 'CRITICAL' && S.muted && !testing ? 1 : 0);
+      const short = { SAFE: 'SAFE', ALERT: 'ALRT', WARNING: 'WARN', CRITICAL: 'CRIT', SENSOR_FAULT: 'FAULT' }[lv];
+      $('lcd1').textContent = lv === 'SENSOR_FAULT' ? 'SENSOR FAULT !' : `H=${S.Hm.toFixed(1).padStart(5)}cm ${short}`;
+      $('lcd2').textContent = `R=${String(Math.round(S.rain)).padStart(3)}mm/h ${S.online ? 'MQTT' : 'BUF' + S.buffer.length}`;
+      $('netX').setAttribute('opacity', S.online ? 0 : 1);
+    }
+
+    // ===================== VẼ BẢNG =====================
+    const fmt = (x, n = 1) => x.toFixed(n);
+    function caption() {
+      const lv = S.level;
+      let pill = lv, col = COL[lv], big, sub;
+      if (S.event && performance.now() < S.event.until) ({ big, sub } = S.event);
+      else if (lv === 'SENSOR_FAULT') { big = 'Cảm biến bị che: trạm báo SENSOR_FAULT.'; sub = 'Số đo không còn tin được; quản trị biết để cử người ra kiểm tra.'; }
+      else if (!S.online) { big = `Mất mạng: trạm vẫn đo và cảnh báo tại chỗ, đang giữ ${S.buffer.length} số đo.`; sub = 'Đèn, còi, LCD không phụ thuộc mạng. Web sẽ chuyển trạm sang OFFLINE sau 120 s không có số đo.'; }
+      else if (lv === 'SAFE') { big = S.rain > 1 ? `Đang mưa ${fmt(S.rain, 0)} mm/h nhưng nước còn thấp (${fmt(S.Hm)} cm).` : 'Trời khô, trạm gửi số đo 30 s một lần.'; sub = 'Đèn xanh. Mỗi giây trạm đo một lần nhưng chỉ gửi khi tới chu kỳ hoặc khi đổi mức.'; }
+      else if (lv === 'ALERT') { big = `Nước ${fmt(S.Hm)} cm, đã qua 20 cm: ALERT.`; sub = 'Đèn vàng. Gửi dày hơn, 10 s một lần, để web theo sát.'; }
+      else if (lv === 'WARNING') { big = `Nước ${fmt(S.Hm)} cm, đã qua 35 cm: WARNING.`; sub = 'Đèn vàng nhấp nháy. Gửi 5 s một lần; xe máy bắt đầu khó đi.'; }
+      else { big = `Nước ${fmt(S.Hm)} cm, đã qua ${S.crit} cm: CRITICAL.`; sub = S.muted ? 'Đèn đỏ vẫn sáng, còi đã bị tắt từ xa. Gửi 2 s một lần.' : 'Đèn đỏ và còi kêu ngay tại chỗ. Gửi 2 s một lần; ThingsBoard gửi cảnh báo Discord.'; }
+      if (!S.online && lv !== 'SENSOR_FAULT') pill = lv + ' · OFFLINE';
+      $('cap').style.setProperty('--cap', col);
+      $('capPill').textContent = pill; $('capBig').textContent = big; $('capSub').textContent = sub;
+    }
+    function drawPanel() {
+      $('clock').textContent = clock(S.t);
+      $('rainSlV').textContent = Math.round(S.rain); $('tideSlV').textContent = S.tide.toFixed(2);
+      caption();
+
+      // bên trong trạm
+      $('samples').innerHTML = S.samples.map((x, i) => {
+        if (x === null) return '<span class="bad">lỗi</span>';
+        const isMed = Math.abs(x - S.dMed) < 1e-9;
+        return `<span class="${S.bad[i] ? 'bad' : isMed ? 'med' : ''}">${x.toFixed(1)}</span>`;
+      }).join('');
+      $('hVal').textContent = S.fault ? '— cm' : fmt(S.Hm) + ' cm';
+      $('hCalc').textContent = S.fault ? `lỗi đọc ${S.errs} lần liên tiếp` : `H = 200 − ${fmt(S.dMed)} (trung vị)`;
+      $('lvVal').textContent = S.level; $('lvVal').style.color = COL[S.level]; $('lvVal').style.fontSize = S.level.length > 8 ? '15px' : '';
+      $('critShow').textContent = S.crit;
+      const iv = INTERVAL[S.level];
+      const spd = +$('speed').value, perReal = spd / iv;   // số gói trong 1 giây thật
+      const left = Math.max(0, iv - (S.t - S.lastSend));
+      if (perReal > 1) {
+        const n = perReal >= 10 ? perReal.toFixed(0) : perReal.toFixed(1).replace('.0', '');
+        $('nextSend').textContent = `≈ ${n} gói/s`;
+        $('sendBar').style.width = '100%'; $('sendBar').style.opacity = .35;
+        $('every').textContent = `chu kỳ ${iv} s, đang tua ×${spd} nên mỗi giây thật gửi ~${n} gói. Chọn ×1 để xem đếm ngược.`;
+      } else {
+        $('nextSend').textContent = `còn ${Math.ceil(left)} s`;
+        $('sendBar').style.width = (100 * (1 - left / iv)).toFixed(1) + '%'; $('sendBar').style.opacity = 1;
+        $('every').textContent = `chu kỳ ${iv} s · đầy thanh thì gửi · đổi mức gửi ngay`;
+      }
+
+      // đường đi
+      $('bufInfo').textContent = 'bộ đệm: ' + S.buffer.length;
+      ['nMq', 'nTb', 'nBe', 'nWeb'].forEach(id => $(id).classList.toggle('down', !S.online && id === 'nMq'));
+      $('nTb').classList.toggle('hot', S.alarm);
+      $('sentCnt').textContent = S.sent; $('recvCnt').textContent = S.recv;
+      const age = S.tbLast ? S.t - S.tbLast.ts : null;
+      $('lastRecv').textContent = age === null ? '–' : `${age.toFixed(0)} s trước`;
+
+      // gói tin
+      const p = S.last;
+      if (p) {
+        $('pktWhy').textContent = `${clock(p.ts)} · ${p.why}${S.online ? '' : ' · nằm trong bộ đệm'}`;
+        const st = p.fault ? 'SENSOR_FAULT' : p.level;
+        $('payload').innerHTML =
+`<span class="c">// topic v1/devices/me/telemetry · QoS 1 · trường chính</span>
+{ <span class="s">"ts"</span>: <span class="v">${Math.round(1762329600000 + (p.ts - S.t0) * 1000)}</span>, <span class="s">"values"</span>: {
+  <span class="s">"device_id"</span>: <span class="s">"VN-HCM-001"</span>, <span class="s">"district"</span>: <span class="s">"Gò Vấp - Tân Bình"</span>,
+  <span class="s">"latitude"</span>: <span class="v">10.82346</span>, <span class="s">"longitude"</span>: <span class="v">106.62943</span>,
+  <span class="s">"water_level_cm"</span>: <span class="v">${fmt(p.H)}</span>, <span class="s">"distance_raw_cm"</span>: <span class="v">${fmt(p.d)}</span>,
+  <span class="s">"rainfall_mm"</span>: <span class="v">${fmt(p.rain)}</span>, <span class="s">"rain_since_last_mm"</span>: <span class="v">${fmt(p.since)}</span>,
+  <span class="s">"sensor_fault"</span>: <span class="${p.fault ? 'h' : 'v'}">${p.fault}</span>, <span class="s">"status"</span>: <span class="${st === 'CRITICAL' || p.fault ? 'h' : 's'}">"${st}"</span>
+} }`;
+      }
+
+      // web
+      const off = !S.tbLast || age > OFFLINE_AFTER;
+      const webLv = off ? 'OFFLINE' : (S.tbLast.fault ? 'SENSOR_FAULT' : S.tbLast.level);
+      $('webDot').style.background = COL[webLv];
+      $('webDot').classList.toggle('pulse', webLv === 'CRITICAL');
+      $('webLv').textContent = webLv; $('webLv').style.color = COL[webLv];
+      $('webH').textContent = S.tbLast ? `${fmt(S.tbLast.H)} cm · mưa ${fmt(S.tbLast.rain, 0)} mm/h` : 'chưa có dữ liệu';
+      $('webAge').textContent = S.tbLast ? (off ? `mất tín hiệu ${age.toFixed(0)} s` : `cập nhật ${age.toFixed(0)} s trước`) : '';
+      $('nBe').classList.toggle('down', !S.tbLast); $('nWeb').classList.toggle('down', !S.tbLast);
+
+      $('alarmSt').textContent = S.alarm ? 'ACTIVE' : 'không có';
+      $('alarmSt').style.color = S.alarm ? 'var(--a2)' : 'var(--ok)';
+      drawChart();
+    }
+    function drawChart() {
+      const c = $('chart'), g = c.getContext('2d'), W = c.width, Hh = c.height;
+      g.clearRect(0, 0, W, Hh);
+      const span = 3 * 3600, tEnd = Math.max(S.t, S.t0 + span), tStart = tEnd - span, maxH = 80;
+      const X = t => 44 + (t - tStart) / span * (W - 56), Y = h => Hh - 30 - h / maxH * (Hh - 46);
+      g.font = '18px JetBrains Mono'; g.lineWidth = 1.5;
+      [[20, '--a3'], [35, '--warn'], [S.crit, '--a2']].forEach(([h, v]) => {
+        g.strokeStyle = css(v); g.fillStyle = css(v); g.setLineDash([6, 6]);
+        g.beginPath(); g.moveTo(44, Y(h)); g.lineTo(W - 10, Y(h)); g.stroke(); g.fillText(h, 4, Y(h) + 6);
+      });
+      g.setLineDash([]); g.strokeStyle = css('--line2'); g.beginPath(); g.moveTo(44, Y(0)); g.lineTo(W - 10, Y(0)); g.stroke();
+      g.fillStyle = css('--ink3'); g.fillText(clock(tStart).slice(0, 5), 44, Hh - 6); g.fillText(clock(tEnd).slice(0, 5), W - 66, Hh - 6);
+      const pts = S.tbHist.filter(p => p.t >= tStart && !p.fault);
+      g.strokeStyle = css('--a1'); g.lineWidth = 3; g.beginPath();
+      pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.H)) : g.moveTo(X(p.t), Y(p.H)));
+      g.stroke();
+      if (pts.length) { const p = pts[pts.length - 1]; g.fillStyle = css('--a1'); g.beginPath(); g.arc(X(p.t), Y(p.H), 5, 0, 7); g.fill(); }
+    }
+
+    // gói tin chạy trên đường ống
+    let lastPk = 0;
+    function packet(color, mode) {
+      const now = performance.now();
+      if (mode !== 'down' && now - lastPk < 380) return;
+      lastPk = now;
+      const el = document.createElement('div');
+      el.className = 'pk'; el.style.background = color; el.style.color = color;
+      const [a, b] = mode === 'down' ? [70, 6] : [6, mode === 'lost' ? 22 : 92];
+      el.style.left = a + '%';
+      $('pipe').appendChild(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.style.left = b + '%'; }));
+      setTimeout(() => { el.style.opacity = 0; }, mode === 'lost' ? 500 : 1050);
+      setTimeout(() => el.remove(), 1500);
+    }
+
+    // ===================== VÒNG LẶP =====================
+    let prev = performance.now(), lastMeasure = 0;
+    function loop(now) {
+      const dtR = Math.min(.1, (now - prev) / 1000); prev = now;
+      if (S.running) {
+        let sim = dtR * +$('speed').value;
+        while (sim > 0) {
+          const h = Math.min(1, sim);
+          stepSim(h); sim -= h;
+          if (S.t - lastMeasure >= 1) { lastMeasure = S.t; deviceTick(); }
+        }
+      }
+      const offNow = !!S.tbLast && S.t - S.tbLast.ts > OFFLINE_AFTER;
+      if (S.tbLast && offNow !== !!S.webOff) {
+        S.webOff = offNow;
+        if (offNow) log('be', `Quá ${OFFLINE_AFTER} s không có số đo mới từ ThingsBoard → trả trạng thái OFFLINE cho web.`, 'warn');
+        else log('be', 'Có số đo mới → trạm hết OFFLINE trên web.', 'ok');
+      }
+      drawScene(S.running ? dtR : 0);
+      drawPanel();
+      requestAnimationFrame(loop);
+    }
+
+    // ===================== SỰ KIỆN =====================
+    document.querySelectorAll('.theme-sw button').forEach(b => b.onclick = () => {
+      document.documentElement.dataset.theme = b.dataset.t;
+      document.querySelectorAll('.theme-sw button').forEach(x => x.classList.toggle('on', x === b));
+    });
+    $('playBtn').onclick = () => { S.running = !S.running; $('playBtn').textContent = S.running ? '⏸ Tạm dừng' : '▶ Chạy'; };
+    $('resetBtn').onclick = () => { resetState(); lastMeasure = S.t; };
+    function syncManual() { const m = $('scenario').value === 'manual'; $('rainSl').disabled = $('tideSl').disabled = !m; }
+    $('scenario').onchange = () => { syncManual(); if ($('scenario').value !== 'manual') { resetState(); lastMeasure = S.t; } log('demo', 'Chọn ' + $('scenario').selectedOptions[0].text + '.'); };
+    $('netBtn').onclick = () => {
+      S.online = !S.online;
+      $('netBtn').classList.toggle('on', !S.online);
+      $('netBtn').textContent = S.online ? '📶 Cắt mạng' : '📶 Có mạng lại';
+      if (S.online) { log('esp', 'Mạng có lại, trạm kết nối lại MQTT.', 'ok'); send('kết nối lại'); }
+      else { log('esp', 'Mất mạng! Trạm không còn kết nối MQTT.', 'warn'); note('Mất mạng: trạm vẫn tự cảnh báo tại chỗ.', 'Số đo được giữ trong bộ đệm của trạm, có mạng lại thì gửi bù.'); }
+    };
+    $('faultBtn').onclick = () => {
+      S.covered = !S.covered;
+      $('faultBtn').classList.toggle('on', S.covered);
+      $('faultBtn').textContent = S.covered ? '🧹 Gỡ vật che' : '🧱 Che cảm biến';
+      log('demo', S.covered ? 'Có vật che cảm biến siêu âm: không nhận được tiếng vang.' : 'Đã gỡ vật che, cảm biến đo lại bình thường.', S.covered ? 'warn' : 'ok');
+    };
+    function rpc(name, fn) {
+      if (!S.online) { $('cmdResult').innerHTML = `<b>${name}</b>: trạm đang mất kết nối MQTT, lệnh chưa tới được.`; log('tb', `Quản trị gửi ${name} nhưng trạm offline.`, 'warn'); return; }
+      packet('var(--vi)', 'down'); fn();
+    }
+    $('getBtn').onclick = () => rpc('getStatus', () => {
+      const r = { status: S.level, water_level_cm: +fmt(S.Hm), siren_muted: S.muted, critical_cm: S.crit, buffered: S.buffer.length };
+      $('cmdResult').innerHTML = `<b>getStatus</b> → <span class="mono">${JSON.stringify(r)}</span>`;
+      log('tb', 'RPC getStatus → trạm trả lời qua v1/devices/me/rpc/response/{id}.', 'rpc');
+    });
+    $('testBtn').onclick = () => rpc('testSiren', () => {
+      S.testUntil = performance.now() + 3000;
+      $('cmdResult').innerHTML = '<b>testSiren</b>: OK, còi và đèn đỏ bật 3 giây để kiểm tra.';
+      log('tb', 'RPC testSiren → trạm bật còi 3 s, trả OK.', 'rpc');
+    });
+    $('muteBtn').onclick = () => rpc('muteSiren', () => {
+      S.muted = true;
+      $('cmdResult').innerHTML = S.level === 'CRITICAL' ? '<b>muteSiren</b>: OK, còi im, đèn đỏ vẫn sáng.' : '<b>muteSiren</b>: OK (hiện còi không kêu).';
+      log('tb', 'RPC muteSiren → trạm tắt còi, đèn đỏ giữ nguyên.', 'rpc');
+    });
+    $('critSel').onchange = () => {
+      const v = +$('critSel').value;
+      if (!S.online) { $('critSel').value = S.crit; }
+      rpc('critical_cm', () => {
+        S.crit = v;
+        $('cmdResult').innerHTML = `Shared attribute <b>critical_cm = ${v}</b>: trạm đổi ngưỡng ngay. Lưu ý: bộ lọc Discord trong rule chain vẫn cố định 50 cm.`;
+        log('tb', `Shared attribute critical_cm = ${v} → trạm cập nhật ngưỡng.`, 'rpc');
+      });
+    };
+    $('clearBtn').onclick = () => {
+      if (!S.alarm) return;
+      S.alarm = false;
+      log('tb', 'Quản trị clear alarm Critical Flood trên ThingsBoard. Lần sau ≥ 50 cm sẽ tạo alarm mới và gửi Discord.', 'ok');
+    };
+
+    resetState(); lastMeasure = S.t; syncManual();
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>

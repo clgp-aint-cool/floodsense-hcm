@@ -7,10 +7,15 @@ services:
     image: thingsboard/tb-postgres:3.9.1
     restart: unless-stopped
     ports:
-      - "8080:9090"   # Web UI + REST API
-      - "1883:1883"   # MQTT cho thiết bị / device-sim
+      - "8080:9090" # Web UI + REST API
+      - "1883:1883" # MQTT cho thiết bị / device-sim
     environment:
       TB_QUEUE_TYPE: in-memory
+      # Trạm im lặng quá 60 s thì ThingsBoard coi là Inactive (mặc định 600 s); kiểm tra mỗi 10 s.
+      # Trạm SAFE gửi mỗi 30 s nên vẫn kịp. Phiên MQTT để cùng giá trị như ThingsBoard khuyến nghị.
+      DEFAULT_INACTIVITY_TIMEOUT: 60
+      DEFAULT_STATE_CHECK_INTERVAL: 10
+      TB_TRANSPORT_SESSIONS_INACTIVITY_TIMEOUT: 60000
     volumes:
       - tb-data:/data
       - tb-logs:/var/log/thingsboard
@@ -24,7 +29,7 @@ services:
       THINGSBOARD_PASSWORD: ${TB_TENANT_PASSWORD:-tenant}
       STATIONS_FILE: /app/stations.json
     volumes:
-      - ./device-sim/config/stations.json:/app/stations.json:ro   # dùng chung danh sách trạm với device-sim
+      - ./device-sim/config/stations.json:/app/stations.json:ro # dùng chung danh sách trạm với device-sim
     ports:
       - "8000:8000"
     depends_on:

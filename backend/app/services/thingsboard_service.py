@@ -26,6 +26,14 @@ def classify(water_cm: float) -> str:
             else "ALERT" if water_cm >= 20 else "SAFE")
 
 
+DEVICE_STATUSES = {"SAFE", "ALERT", "WARNING", "CRITICAL", "SENSOR_FAULT"}
+
+
+def as_bool(value) -> bool:
+    # ThingsBoard trả giá trị timeseries dạng chuỗi ("true"/"false") hoặc bool tuỳ cách lưu.
+    return value is True or str(value).strip().lower() in ("true", "1")
+
+
 class ThingsBoardService:
     def __init__(self, stations: Optional[List[dict]] = None):
         self.stations = stations if stations is not None else load_stations(settings.STATIONS_FILE)
@@ -73,6 +81,23 @@ class ThingsBoardService:
         values = data.get(key)
         return values[0].get("value", default) if isinstance(values, list) and values else default
 
+    @staticmethod
+    def _same_packet(data, key, ts):
+        # Chỉ tin key này nếu nó đến cùng gói với water_level_cm, tránh dùng status/sensor_fault cũ.
+        values = data.get(key)
+        return isinstance(values, list) and bool(values) and values[0].get("ts") == ts
+
+    def _station_status(self, reading) -> str:
+        data, ts = reading["data"], reading["ts"]
+        if self._same_packet(data, "sensor_fault", ts) and as_bool(self._value(data, "sensor_fault")):
+            return "SENSOR_FAULT"
+        # Trạng thái do trạm tự phân loại theo ngưỡng của chính nó (critical_cm... đổi qua shared attributes).
+        if self._same_packet(data, "status", ts):
+            status = str(self._value(data, "status", "")).strip().upper()
+            if status in DEVICE_STATUSES:
+                return status
+        return classify(reading["water"])  # thiết bị cũ chưa gửi status
+
     def _station_index(self, data, name) -> Optional[int]:
         # Trạm được nhận diện bằng device_id gửi kèm số đo, hoặc tên thiết bị trên ThingsBoard.
         logical_id = str(self._value(data, "device_id", ""))
@@ -95,7 +120,7 @@ class ThingsBoardService:
                     entity_id = device["id"]["id"]
                     data = await self._get(
                         f"/api/plugins/telemetry/DEVICE/{entity_id}/values/timeseries"
-                        "?keys=device_id,water_level_cm,rainfall_mm")
+                        "?keys=device_id,water_level_cm,rainfall_mm,sensor_fault,status")
                     if not data.get("water_level_cm"):
                         return None
                     water = float(self._value(data, "water_level_cm"))
@@ -142,6 +167,8 @@ class ThingsBoardService:
             for idx, station in enumerate(self.stations):
                 reading = by_station.get(idx)
                 online = reading is not None and 0 <= now_ms - reading["ts"] <= OFFLINE_AFTER_MS
+                status = self._station_status(reading) if online else "OFFLINE"
+                fault = status == "SENSOR_FAULT"
                 rain = None
                 if online:
                     try:
@@ -149,6 +176,13 @@ class ThingsBoardService:
                         rain = rain if math.isfinite(rain) else None
                     except (TypeError, ValueError):
                         pass
+                if fault:
+                    device_error = "Cảm biến siêu âm lỗi (sensor_fault), trạm vẫn kết nối."
+                elif online:
+                    device_error = None
+                else:
+                    device_error = error or ("Không nhận số đo trong 2 phút." if reading
+                                             else "Trạm chưa gửi số đo.")
                 results.append(DeviceTelemetry(
                     device_id=station["device_id"],
                     name=station["device_name"],
@@ -156,13 +190,13 @@ class ThingsBoardService:
                     parent_name=station["parent_name"],
                     district=station["district"],
                     latitude=station["latitude"], longitude=station["longitude"],
-                    water_level_cm=reading["water"] if online else None,
+                    # Lúc lỗi cảm biến, firmware giữ mực nước đo được lần cuối -> không hiển thị như số mới.
+                    water_level_cm=reading["water"] if online and not fault else None,
                     rainfall_mm=rain,
-                    status=classify(reading["water"]) if online else "OFFLINE",
+                    status=status,
                     updated_at=(datetime.fromtimestamp(reading["ts"] / 1000, tz=VN_TZ)
                                 .strftime("%Y-%m-%d %H:%M:%S")) if reading else "Chưa có dữ liệu",
-                    error=None if online else (error or ("Không nhận số đo trong 2 phút." if reading
-                                                         else "Trạm chưa gửi số đo."))))
+                    error=device_error))
 
             if not error and all(d.status == "OFFLINE" for d in results):
                 error = "Tất cả trạm đã mất kết nối quá 2 phút. Kiểm tra device-sim và MQTT."
@@ -176,12 +210,14 @@ class ThingsBoardService:
     @staticmethod
     def get_city_summary(devices: List[DeviceTelemetry]) -> CitySummary:
         active = [d for d in devices if d.status != "OFFLINE"]
+        measured = [d for d in active if d.water_level_cm is not None]
         rains = [d.rainfall_mm for d in active if d.rainfall_mm is not None]
         return CitySummary(
             safe_count=sum(d.status == "SAFE" for d in active),
             alert_count=sum(d.status in ("ALERT", "WARNING") for d in active),
             critical_count=sum(d.status == "CRITICAL" for d in active),
-            avg_water_level_cm=round(sum(d.water_level_cm for d in active) / len(active), 1) if active else None,
+            sensor_fault_count=sum(d.status == "SENSOR_FAULT" for d in active),
+            avg_water_level_cm=round(sum(d.water_level_cm for d in measured) / len(measured), 1) if measured else None,
             avg_rainfall_mm_h=round(sum(rains) / len(rains), 1) if rains else None,
             total_active_devices=len(active),
             total_devices=len(devices))

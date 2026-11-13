@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Droplets, AlertTriangle, ChevronRight, Activity, Flame, MapPin, Zap } from 'lucide-react';
-import { SEVERITY, LEVELS, waterColor } from '../severity';
+import { SEVERITY, LEGEND, FLOODED, waterColor } from '../severity';
 
-const isFlooded = d => d.status !== 'SAFE' && d.status !== 'OFFLINE';
+const isFlooded = d => FLOODED.includes(d.status);
 
 function Metric({ label, value, unit, color, highlight }) {
   return (
@@ -188,7 +188,7 @@ export default function Sidebar({
         paddingTop: '10px', marginTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.08)',
         display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', fontSize: '9.5px', fontWeight: 600, flexShrink: 0,
       }}>
-        {LEVELS.map(key => (
+        {LEGEND.map(key => (
           <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '5px', color: SEVERITY[key].color }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: SEVERITY[key].color, boxShadow: `0 0 6px ${SEVERITY[key].color}` }} />
             <span>{SEVERITY[key].label}</span>
