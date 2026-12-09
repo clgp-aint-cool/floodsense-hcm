@@ -1098,5 +1098,21 @@
     "sensor": {
       "mount_height_cm": 200.0
     }
+  },
+  {
+    "device_id": "VN-HCM-W01",
+    "device_name": "Trạm Wokwi 01 (ĐH KHTN - Nguyễn Văn Cừ)",
+    "source": "wokwi",
+    "parent_id": "road-w01",
+    "parent_name": "Đường Nguyễn Văn Cừ",
+    "parent_type": "ROAD",
+    "district": "Quận 5",
+    "station_node": "Trước ĐH Khoa học Tự nhiên",
+    "segment_idx": 0,
+    "latitude": 10.76262,
+    "longitude": 106.6825,
+    "sensor": {
+      "mount_height_cm": 200.0
+    }
   }
 ]

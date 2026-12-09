@@ -4,7 +4,7 @@
 
 FloodSense HCM là hệ thống IoT theo dõi ngập theo thời gian thực. Mỗi trạm đo mực nước (cảm biến siêu âm) và lượng mưa (gáo lật), tự phân loại mức ngập rồi gửi dữ liệu qua MQTT lên **ThingsBoard**. ThingsBoard lưu dữ liệu và chạy rule chain cảnh báo (Discord, còi/đèn tại trạm). Một web bản đồ hiển thị tình trạng toàn thành phố.
 
-Hệ thống gồm **1 trạm thật** (ESP32, chạy trên phần cứng hoặc giả lập Wokwi) và **khoảng 50 trạm giả lập** viết bằng C++ để thử ở quy mô thành phố.
+Hệ thống gồm **1 trạm ESP32** (`VN-HCM-W01`, firmware thật, phần cứng mô phỏng trên Wokwi) và **50 trạm giả lập** viết bằng C++ để thử ở quy mô thành phố. Đồ án chỉ mô phỏng, không lắp trạm thật.
 
 | Thành viên | MSSV |
 |---|---|
@@ -15,7 +15,7 @@ Hệ thống gồm **1 trạm thật** (ESP32, chạy trên phần cứng hoặc
 ## Kiến trúc
 
 ```
-ESP32 (trạm thật / Wokwi) ─┐
+ESP32 trên Wokwi ─────────┐
                            ├─ MQTT ─► ThingsBoard ─► Rule chain ─► Discord, lệnh còi/đèn
 device-sim (50 trạm C++) ──┘              │
                                           ▼ REST
@@ -27,8 +27,8 @@ device-sim (50 trạm C++) ──┘              │
 | Thư mục | Nội dung |
 |---|---|
 | `core/` | Lõi xử lý C++17 dùng chung cho firmware và giả lập: lọc nhiễu, phân loại mức ngập, máy trạng thái của trạm. Không phụ thuộc Arduino hay MQTT. |
-| `firmware/` | Firmware ESP32 (PlatformIO, Arduino): đọc cảm biến, LCD, còi/đèn, kết nối ThingsBoard qua MQTT. Có `diagram.json` và `wokwi.toml` để chạy trên Wokwi. |
-| `device-sim/` | Giả lập nhiều trạm bằng C++: mô hình mưa và triều, kịch bản CSV, tạo lỗi có chủ đích (mất mạng, hỏng cảm biến). Danh sách 50 trạm nằm trong `config/stations.json`. |
+| `firmware/` | Firmware ESP32 (PlatformIO, Arduino): đọc cảm biến, LCD, còi/đèn, provisioning, MQTT, RPC, bộ đệm gửi bù khi mất mạng. Có `diagram.json` và `wokwi.toml` để chạy trên Wokwi. Hướng dẫn: [firmware/README.md](firmware/README.md). |
+| `device-sim/` | Giả lập nhiều trạm bằng C++: mô hình mưa và triều, kịch bản CSV, tạo lỗi có chủ đích (mất mạng, hỏng cảm biến). Danh sách trạm nằm trong `config/stations.json` (50 trạm giả lập; mục có `"source": "wokwi"` là trạm ESP32, device-sim bỏ qua). |
 | `rule-chains/` | Rule chain ThingsBoard (JSON để import) cảnh báo ngập và mất kết nối qua Discord, kèm script Python để thử webhook. |
 | `backend/` | API FastAPI đọc số đo mới nhất của các trạm từ ThingsBoard, đánh dấu trạm mất kết nối quá 2 phút; có REST và WebSocket `/ws/live`. Danh sách trạm lấy chung từ `device-sim/config/stations.json`. |
 | `frontend/` | Web bản đồ React + Vite + Leaflet: vị trí và mức ngập từng trạm, danh sách trạm xếp theo mực nước. |
@@ -70,6 +70,8 @@ cmake --build build -j
 cd device-sim && ../build/flood-sim --scenario scenarios/heavy_rain.csv --count 50
 ```
 
+`flood-sim` tự đọc `TB_PROVISION_KEY`/`TB_PROVISION_SECRET` từ `.env` ở thư mục gốc. Lần chạy đầu mỗi trạm tự provision và lưu access token vào `device-sim/.sim-state/`. Nếu reset ThingsBoard (xoá volume) thì xoá thư mục này để provision lại.
+
 Một số tùy chọn (xem đủ bằng `--help`):
 - `--dry-run`: không kết nối MQTT, chỉ in dữ liệu ra màn hình.
 - `--speed 60`: tua nhanh kịch bản (1 giờ chạy trong 1 phút).
@@ -77,17 +79,16 @@ Một số tùy chọn (xem đủ bằng `--help`):
 
 Chạy test: `ctest --test-dir build`.
 
-### 3. Firmware ESP32
+### 3. Firmware ESP32 trên Wokwi
 
-Yêu cầu: PlatformIO.
+Yêu cầu: PlatformIO và extension Wokwi cho VS Code.
 
 ```bash
 cd firmware
-pio run                 # build
-pio run -t upload       # nạp vào ESP32
+pio run                 # build, đọc host ThingsBoard và provisioning key từ ../.env
 ```
 
-Để chạy trên Wokwi: mở thư mục `firmware/` trong VS Code có extension Wokwi, build bằng `pio run` rồi chọn *Wokwi: Start Simulator*.
+Mở thư mục `firmware/` trong VS Code, chọn *Wokwi: Start Simulator*. Kéo thanh khoảng cách của HC-SR04 để đổi mực nước, nhấn phím **r** để giả lập mưa, gạt hai công tắc để giả lập mất mạng / hỏng cảm biến. Firmware kết nối ThingsBoard trên máy qua `host.wokwi.internal`, cần Private IoT Gateway của Wokwi. Chi tiết mạch, RPC và xử lý sự cố: [firmware/README.md](firmware/README.md).
 
 ### 4. Chạy riêng backend / frontend khi phát triển
 

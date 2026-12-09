@@ -32,6 +32,7 @@
         "name": "Filter Critical Flood (>= 50cm)",
         "debugMode": false,
         "configuration": {
+          "scriptLang": "JS",
           "jsScript": "return msg.water_level_cm !== undefined && parseFloat(msg.water_level_cm) >= 50.0;"
         },
         "additionalInfo": {
@@ -45,6 +46,7 @@
         "debugMode": false,
         "configuration": {
           "alarmType": "Critical Flood",
+          "scriptLang": "JS",
           "alarmDetailsBuildJs": "var details = {};\ndetails.water_level_cm = msg.water_level_cm;\ndetails.rainfall_mm = msg.rainfall_mm || 0;\ndetails.temperature_c = msg.temperature_c || 0;\nreturn details;",
           "severity": "CRITICAL",
           "propagate": true,
@@ -61,6 +63,7 @@
         "name": "Format Discord Embed",
         "debugMode": false,
         "configuration": {
+          "scriptLang": "JS",
           "jsScript": "var stationName = metadata.deviceName || metadata.device_id || 'Trạm Quan Trắc';\nvar waterLevel = msg.details && msg.details.water_level_cm ? msg.details.water_level_cm : (msg.water_level_cm || 'N/A');\nvar rain = msg.details && msg.details.rainfall_mm !== undefined ? msg.details.rainfall_mm : (msg.rainfall_mm || 0);\n\nvar discordPayload = {\n  \"content\": \"🚨 **[THINGSBOARD ALARM] CẢNH BÁO MỰC NƯỚC NGUY HIỂM** 🚨\",\n  \"embeds\": [{\n    \"title\": \"Trạm: \" + stationName,\n    \"description\": \"Hệ thống ThingsBoard IoT vừa phát hiện mực nước dâng cao vượt ngưỡng báo động đỏ!\",\n    \"color\": 15158332,\n    \"fields\": [\n      {\"name\": \"📍 Thiết bị / Trạm\", \"value\": \"`\" + stationName + \"`\", \"inline\": true},\n      {\"name\": \"⚠️ Mức độ\", \"value\": \"**CRITICAL (Báo động đỏ)**\", \"inline\": true},\n      {\"name\": \"🌊 Mực nước đo\", \"value\": \"**\" + waterLevel + \" cm**\", \"inline\": true},\n      {\"name\": \"🌧️ Lượng mưa\", \"value\": rain + \" mm\", \"inline\": true},\n      {\"name\": \"⚡ Ngưỡng quy định\", \"value\": \"≥ 50 cm\", \"inline\": true},\n      {\"name\": \"🕒 Thời gian ghi nhận\", \"value\": new Date().toLocaleString(\"vi-VN\", {timeZone: \"Asia/Ho_Chi_Minh\"}), \"inline\": true}\n    ],\n    \"footer\": {\n      \"text\": \"ThingsBoard Rule Engine • HCM Smart Flood Monitor\"\n    },\n    \"timestamp\": new Date().toISOString()\n  }]\n};\n\nreturn {msg: discordPayload, metadata: metadata, msgType: 'POST_TELEMETRY_REQUEST'};"
         },
         "additionalInfo": {
@@ -80,7 +83,20 @@
           },
           "useSimpleClientHttpFactory": false,
           "readTimeoutMs": 5000,
-          "maxParallelRequestsLoop": 100
+          "maxParallelRequestsCount": 0,
+          "parseToPlainText": false,
+          "ignoreRequestBody": false,
+          "enableProxy": false,
+          "useSystemProxyProperties": false,
+          "proxyHost": null,
+          "proxyPort": 0,
+          "proxyUser": null,
+          "proxyPassword": null,
+          "proxyScheme": null,
+          "credentials": {
+            "type": "anonymous"
+          },
+          "maxInMemoryBufferSizeInKb": 256
         },
         "additionalInfo": {
           "layoutX": 1240,

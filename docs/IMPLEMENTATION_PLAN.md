@@ -103,23 +103,28 @@ cd device-sim && ../build/sim/flood-sim --count 50 --speed 60 --fault VN-HCM-003
 
 Chỉ cần `--dry-run` mà không muốn tải Paho thì thêm `-DFLOOD_SIM_WITH_MQTT=OFF` khi chạy `cmake`.
 
-## 4. `firmware/` — ESP32 trên Wokwi (phần lớn là stub 🔲)
+## 4. `firmware/` — ESP32 trên Wokwi (trạm `VN-HCM-W01`)
 
-PlatformIO chưa được cài trên máy đối chiếu, nên chưa build thử firmware.
+Build bằng PlatformIO (`pio run`) đã pass. `firmware/host_test/run.sh` chạy `src/` + `core/` trên máy với phần cứng và mạng giả lập: 103 kiểm tra pass (87 kịch bản chính, 16 provisioning). Ngày 07/12/2026 đã chạy trên Wokwi (`wokwi-cli`, mô phỏng trên cloud) nối ThingsBoard trong docker compose qua TCP tunnel: các mục ✅ dưới đây đã kiểm chứng ở đó. Riêng gửi bù khi mất mạng giữa chừng chỉ có test trên máy (kịch bản Wokwi không gạt được công tắc khi đang chạy). Hướng dẫn chạy: [firmware/README.md](../firmware/README.md).
 
-| Nhóm                    | Function                                                                 | Ghi chú cài đặt                                                                       | Trạng thái |
-| ----------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ---------- |
-| HAL (`hal/esp32_hal.*`) | `ArduinoClock::nowMs`                                                    | Hiện trả `millis()`; cần đồng bộ NTP để có epoch ms                                   | 🔲         |
-|                         | `JsnSr04tSensor::readDistanceCm`                                         | `pulseIn(echo, HIGH, 30000)`, `cm = us / 58`                                          | 🔲         |
-|                         | `TippingBucketGauge::begin/takeTipCount`                                 | Ngắt `FALLING`, biến đếm `volatile`, chống dội 50 ms                                  | 🔲         |
-|                         | `LedBuzzerAlarm::show`                                                   | Đèn xanh/vàng/đỏ, còi kêu theo nhịp khi CRITICAL                                      | 🔲         |
-| Kết nối                 | `connectWifi`, `loadAccessToken` (NVS), `provisionDevice`, `connectMqtt` | Giống luồng trong `TbDevice`                                                          | 🔲         |
-| Dữ liệu                 | `publishTelemetry`                                                       | Dùng cùng các key với `telemetry_json.cpp`                                            | 🔲         |
-|                         | `bufferOffline`, `flushOfflineBuffer`                                    | Ring buffer; gửi bù kèm `ts` gốc khi có mạng lại                                      | 🔲         |
-| Điều khiển              | `onMqttMessage`, `handleRpc`, `applySharedAttributes`                    | Cùng tập lệnh RPC và attribute với device-sim                                         | 🔲         |
-| Tại chỗ                 | `updateLcd`                                                              | LCD 1602 I2C: dòng 1 mực nước + mức, dòng 2 mưa + trạng thái mạng                     | 🔲         |
-| Vòng lặp                | `setup()`, `loop()`                                                      | Gọi `FloodStation`, tự kết nối lại có backoff, watchdog                               | 🔲         |
-| Wokwi                   | `diagram.json`, `wokwi.toml`, `platformio.ini`                           | ESP32 DevKit, HC-SR04 (thay JSN-SR04T), nút nhấn giả gáo mưa, LCD 1602, 3 LED, buzzer | ✅ có file |
+| Nhóm                    | Function                                                                 | Ghi chú cài đặt                                                                                                                  | Trạng thái |
+| ----------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| HAL (`hal/esp32_hal.*`) | `ArduinoClock::nowMs`, `epochMs()`                                       | `nowMs` = `millis()` cho chu kỳ gửi; `epochMs()` lấy giờ NTP để gắn `ts` khi gửi bù                                              | ✅         |
+|                         | `JsnSr04tSensor::readDistanceCm`                                         | `pulseIn(echo, HIGH, 30000)`, đổi ra cm theo `SOUND_SPEED_M_S` (340 m/s như HC-SR04 của Wokwi, lệch 0,3 cm); ECHO qua cầu chia áp 1k/2k; công tắc D33 giả lập mất xung ECHO                                                 | ✅         |
+|                         | `TippingBucketGauge::begin/takeTipCount`                                 | Task FreeRTOS đọc chân mỗi 5 ms, đếm khi giữ LOW ổn định 15 ms (đếm bằng ngắt trên Wokwi lúc thiếu lúc thừa)                                                      | ✅         |
+|                         | `LedBuzzerAlarm::show/update/testSiren`                                  | Đèn giống `demo/station-demo.html`; còi ngắt quãng khi CRITICAL, `testSiren` 3 s                                                 | ✅         |
+| Kết nối                 | `loadAccessToken` (NVS), `provisionDevice`, `connectMqtt`                | Token suy ra từ `DEVICE_ID` + secret nên Wokwi chạy lại vẫn đăng nhập được; thiếu key thì dùng `DEVICE_ID` làm token như device-sim | ✅         |
+|                         | `maintainConnection`                                                     | WiFi tự kết nối lại; MQTT kết nối lại có backoff 1 → 60 s; NTP sau khi có WiFi                                                   | ✅         |
+| Dữ liệu                 | `publishTelemetry`                                                       | Cùng key với `telemetry_json.cpp`, `source: "wokwi"`; gói trực tiếp không kèm `ts` (đồng hồ Wokwi có thể chậm)                   | ✅         |
+|                         | `bufferOffline`, `flushOfflineBuffer`                                    | Ring buffer 300 số đo, gửi bù kèm `ts` gốc theo đúng thứ tự; công tắc D32 giả lập mất mạng (gửi bù mới kiểm chứng bằng test trên máy) | 🟡         |
+| Điều khiển              | `onMqttMessage`, `handleRpc`, `applySharedAttributes`                    | RPC `getStatus`, `muteSiren`, `testSiren`, `setInterval`, `reboot`; ngưỡng `alert_cm/warning_cm/critical_cm`, hỏi lại khi kết nối | ✅         |
+| Tại chỗ                 | `updateLcd`                                                              | Dòng 1 `H= 42.5cm WARN`, dòng 2 `R= 12mm/h MQTT` (hoặc `BUFn`, `NOWIFI`, `NONET`)                                                 | ✅         |
+| Vòng lặp                | `setup()`, `loop()`                                                      | Đo 1 lần/giây, không chờ mạng lúc khởi động; watchdog 30 s                                                                       | ✅         |
+| Cấu hình                | `config.h`, `load_env.py`                                                | `load_env.py` đọc `../.env` (`WOKWI_TB_HOST`, `TB_PROVISION_KEY/SECRET`...) và truyền bằng `-D`                                  | ✅         |
+| Wokwi                   | `diagram.json`, `wokwi.toml`, `platformio.ini`                           | ESP32 DevKit, HC-SR04, nút gáo mưa (phím `r`), LCD 1602, 3 LED, buzzer, 2 công tắc giả lập lỗi                                   | ✅         |
+| Bản đồ                  | Mục `VN-HCM-W01` trong `stations.json` với `"source": "wokwi"`           | Backend hiện trạm này; `loadStations()` của device-sim bỏ qua nên vẫn giả lập đúng 50 trạm                                       | ✅         |
+
+Lưu ý: firmware tới ThingsBoard trên máy qua `host.wokwi.internal`, tên này cần **Private IoT Gateway** của Wokwi. PubSubClient chỉ publish được QoS 0 (subscribe QoS 1), khác device-sim dùng QoS 1.
 
 ## 5. ThingsBoard
 
@@ -188,7 +193,7 @@ cd frontend && npm ci && npm run build
 2. Chạy `flood-sim` với ThingsBoard thật: 1 trạm, rồi 50 trạm. Kiểm tra provisioning, RPC `getStatus/muteSiren/testSiren` và đổi `critical_cm` từ ThingsBoard (các mục 🟡 ở phần 3).
 3. Kiểm tra backend/frontend hiển thị đúng 50 trạm. Tiêm lỗi `--fault ID:sensor:...` để thấy SENSOR_FAULT và `--fault ID:network:...` để thấy OFFLINE.
 4. Rule chain: thêm node clear alarm và bỏ ngưỡng viết cứng (import và webhook đã xong).
-5. Firmware trên Wokwi: HAL (siêu âm, gáo mưa, LED/còi, LCD), rồi WiFi/MQTT/provisioning, rồi RPC/attributes, cuối cùng ring buffer gửi bù.
+5. Firmware trên Wokwi: thử gửi bù bằng cách gạt công tắc mất mạng giữa chừng trong VS Code (Wokwi CLI không gạt được công tắc khi đang chạy).
 6. device-sim: RPC `setInterval`, `reboot`, đệm khi mất mạng (cùng thiết kế với firmware).
 7. Backend: proxy RPC/attributes, API lịch sử. Frontend: trang chi tiết trạm, lịch sử cảnh báo, trang quản trị.
 8. `tools/make_scenario.py` lấy mưa thật từ Open-Meteo, thay các kịch bản tự tạo; chuẩn bị kịch bản demo và `demo/station-demo.html` cho buổi vấn đáp.

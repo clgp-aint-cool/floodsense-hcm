@@ -47,6 +47,8 @@ private:
     int consecutiveReadErrors_ = 0;
     bool sirenMuted_ = false;
     bool hasReported_ = false;
+    bool hasSampled_ = false;
+    uint64_t lastSampleMs_ = 0;  // lúc bắt đầu lần sample() gần nhất
     uint64_t lastReportMs_ = 0;
 };
 

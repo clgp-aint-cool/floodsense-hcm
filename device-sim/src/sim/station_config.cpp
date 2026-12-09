@@ -13,6 +13,9 @@ std::vector<StationConfig> loadStations(const std::string& path) {
 
     std::vector<StationConfig> stations;
     for (const auto& j : doc) {
+        // Trạm có "source" khác "simulator" (vd. "wokwi") do firmware ESP32 gửi dữ liệu;
+        // backend vẫn đọc để hiện lên bản đồ, còn device-sim không giả lập trạm đó.
+        if (j.value("source", "simulator") != "simulator") continue;
         StationConfig s;
         s.deviceId = j.at("device_id").get<std::string>();
         s.deviceName = j.value("device_name", s.deviceId);

@@ -48,8 +48,8 @@
   \node[blk=orange!12](pwr)  at (-7,-3.6) {Pin mặt trời 6 V $\rightarrow$ TP4056\\2$\times$18650 $\rightarrow$ boost 5 V};
 
   \draw[w] (esp.west|-us.20) -- node[pin, above]{GPIO5 TRIG} (us.20);
-  \draw[w] (us.340) -- node[pin, below]{GPIO18 ECHO\\(chia áp 5$\to$3,3 V)} (esp.west|-us.340);
-  \draw[w] (rain) -- node[pin, above]{GPIO19 (ngắt\\FALLING, pull-up)} (esp.west|-rain);
+  \draw[w] (us.340) -- node[pin, below]{GPIO18 ECHO\\(chia áp 1k/2k, 5$\to$3,3 V)} (esp.west|-us.340);
+  \draw[w] (rain) -- node[pin, above]{GPIO19 (pull-up,\\đọc mỗi 5 ms)} (esp.west|-rain);
   \draw[thick, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (esp.east|-lcd) -- node[pin, above]{GPIO21 SDA\\GPIO22 SCL} (lcd);
   \draw[w] (esp.east|-led) -- node[pin, above]{GPIO25/26/27} (led);
   \draw[w] (esp.east|-bz) -- node[pin, above]{GPIO14} (bz);
