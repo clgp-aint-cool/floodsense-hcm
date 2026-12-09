@@ -355,14 +355,14 @@ Người vận hành đăng nhập để vào trang quản trị. Tại đây c�
   \item tua nhanh thời gian để một trận mưa vài giờ chạy xong trong vài phút;
   \item tạo lỗi có chủ đích (trạm mất mạng, cảm biến hỏng) để kiểm tra các cảnh báo tương ứng.
 \end{itemize}
-Song song đó, mạch của trạm được dựng trên trình giả lập Wokwi thay cho trạm thật: cảm biến siêu âm HC-SR04 của Wokwi đóng vai JSN-SR04T (cùng cách đọc chân TRIG/ECHO), một nút bấm đóng vai gáo mưa (mỗi lần nhấn là một lần lật gáo).
+Song song đó, mạch của trạm được dựng trên trình giả lập Wokwi thay cho trạm thật: cảm biến siêu âm HC-SR04 của Wokwi đóng vai JSN-SR04T (cùng cách đọc chân TRIG/ECHO), một nút bấm đóng vai gáo mưa (mỗi lần nhấn là một lần lật gáo). Mạch Wokwi có thêm hai công tắc gạt để giả lỗi mất mạng và hỏng cảm biến, dùng khi kiểm thử các cảnh báo tương ứng.
 
 % ======================================================================
 \section{Phần cứng và danh sách linh kiện}
 
 \subsection{Sơ đồ khối và nối chân}
 
-ESP32 ở trung tâm, xung quanh là 5 khối ngoại vi: cảm biến siêu âm, bộ đo mưa, LCD, 3 đèn LED và còi (Hình~\ref{fig:wiring}). Cách nối chân dưới đây là phương án dự kiến, có thể điều chỉnh khi lắp thử.
+ESP32 ở trung tâm, xung quanh là 5 khối ngoại vi: cảm biến siêu âm, bộ đo mưa, LCD, 3 đèn LED và còi (Hình~\ref{fig:wiring}). Cách nối chân dưới đây trùng với mạch đã dựng trên Wokwi; những chỗ mạch Wokwi khác với trạm thật được ghi rõ trong bảng.
 
 \begin{figure}[H]
 \centering
@@ -378,13 +378,18 @@ ESP32 ở trung tâm, xung quanh là 5 khối ngoại vi: cảm biến siêu âm
 \begin{tabular}{|L{3.4cm}|C{2.6cm}|L{8cm}|}
 \hline
 \rowcolor{rowgray}\textbf{Khối} & \textbf{GPIO} & \textbf{Giao tiếp} \\ \hline
-JSN-SR04T & 5 / 18 & TRIG / ECHO; ECHO qua cầu chia áp 5 V xuống 3,3 V \\ \hline
-Rain gauge & 19 & Ngắt cạnh xuống, điện trở kéo lên \\ \hline
+JSN-SR04T & 5 / 18 & TRIG / ECHO; ECHO qua cầu chia áp 1\,k$\Omega$ / 2\,k$\Omega$ hạ 5 V xuống 3,3 V \\ \hline
+Rain gauge & 19 & Tiếp điểm nối GND, dùng điện trở kéo lên trong ESP32; đọc chân mỗi 5 ms, chỉ đếm khi chân giữ mức thấp 15 ms \\ \hline
 LCD 1602 I2C & 21 / 22 & SDA / SCL, địa chỉ 0x27 \\ \hline
 LED xanh/vàng/đỏ & 25 / 26 / 27 & Qua điện trở 220\,$\Omega$ \\ \hline
-Còi buzzer & 14 & Qua transistor NPN \\ \hline
+Còi buzzer & 14 & Qua transistor NPN; trên Wokwi nối thẳng vì Wokwi không có linh kiện transistor \\ \hline
+Công tắc giả lỗi (chỉ trên Wokwi) & 32 / 33 & Lỗi mạng / lỗi cảm biến; gạt sang phải nối GND là bật lỗi \\ \hline
 \end{tabular}
 \end{table}
+
+Gáo mưa không dùng ngắt cạnh xuống: tiếp điểm bị dội khi đóng mở, khiến một lần lật bị đếm thành hai hoặc bị bỏ sót. Khi chạy thử trên Wokwi, 5 lần nhấn cho ra từ 0,6 đến 1,4~mm thay vì 1,0~mm. Vì vậy firmware dùng một tác vụ riêng đọc chân đều đặn và lọc dội, cho kết quả đúng 1,0~mm.
+
+Firmware tính khoảng cách với tốc độ âm thanh 340~m/s cho khớp với cảm biến của Wokwi. Khi lắp trạm thật ở TP.HCM, nhiệt độ ngoài trời khoảng 30~°C nên đặt khoảng 349~m/s. Nếu giữ 340~m/s, khoảng cách đo được ngắn hơn thực tế khoảng 2,6\%, tức khoảng 5~cm khi cảm biến cao 2~m.
 
 \textbf{Nguồn điện:} tấm pin mặt trời 6~V $\rightarrow$ mạch sạc TP4056 sạc 2 cell 18650 mắc song song $\rightarrow$ mạch boost 5~V cấp cho JSN-SR04T, LCD và còi; ESP32 lấy 3,3~V từ bộ ổn áp trên board. Một cầu chì 1~A bảo vệ ngắn mạch.
 

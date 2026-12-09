@@ -88,10 +88,28 @@ static void testStationFlow() {
     CHECK(st.status() != FloodStatus::SensorFault);
 }
 
+// Gửi mất thời gian (publish qua mạng) không được làm chu kỳ dài thêm một lần đo.
+// Trước đây mốc chu kỳ lấy lúc markReported(), nên CRITICAL 2 s thành 3 s trên Wokwi.
+static void testReportIntervalIgnoresSendDelay() {
+    FakeClock clock; FakeDistance dist; FakeRain rain; FakeAlarm alarm;
+    dist.value = 140.0f;  // 60 cm -> CRITICAL, chu kỳ 2 s
+    FloodStation st({clock, dist, rain, alarm}, StationSettings{});
+    for (int i = 0; i < 5; ++i) st.sample();
+    CHECK(st.shouldReport());
+    st.buildTelemetry();
+    clock.t += 30;  // publish mất 30 ms
+    st.markReported();
+    clock.t = 1000; st.sample();
+    CHECK(!st.shouldReport());
+    clock.t = 2000; st.sample();
+    CHECK(st.shouldReport());  // đúng 2 s sau lần đo trước
+}
+
 int main() {
     testClassifierHysteresis();
     testMedianFilterRejectsSpike();
     testStationFlow();
+    testReportIntervalIgnoresSendDelay();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return EXIT_FAILURE;

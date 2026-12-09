@@ -99,10 +99,14 @@ std::optional<std::string> TbDevice::obtainAccessToken() {
     const fs::path tokenFile = fs::path(options_.stateDir) / (config_.deviceId + ".token");
     if (std::ifstream in(tokenFile); in) {
         std::string token;
-        if (std::getline(in, token) && !token.empty()) return token;
+        // token == device_id là token tạm của lần chạy thiếu provisioning key: có key rồi thì provision lại.
+        if (std::getline(in, token) && !token.empty() &&
+            !(token == config_.deviceId && !options_.provisionKey.empty()))
+            return token;
     }
     auto token = provision();
-    if (token) {
+    // Chỉ lưu token do ThingsBoard cấp, không lưu token tạm (device_id) khi thiếu provisioning key.
+    if (token && *token != config_.deviceId) {
         fs::create_directories(options_.stateDir);
         std::ofstream(tokenFile) << *token << '\n';
     }

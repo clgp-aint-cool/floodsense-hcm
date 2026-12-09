@@ -2,6 +2,7 @@
 #include <atomic>
 #include <csignal>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -18,6 +19,28 @@ namespace {
 std::atomic<bool> gStop{false};
 
 void onSignal(int) { gStop = true; }
+
+// Nạp biến từ .env (thư mục hiện tại hoặc thư mục cha) như README hướng dẫn.
+// Biến đã export trong shell được ưu tiên, không bị ghi đè.
+void loadDotEnv() {
+    for (const char* path : {".env", "../.env"}) {
+        std::ifstream in(path);
+        if (!in) continue;
+        std::string line;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            const auto eq = line.find('=');
+            if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+            std::string key = line.substr(0, eq), value = line.substr(eq + 1);
+            if (key.rfind("export ", 0) == 0) key = key.substr(7);
+            if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front())
+                value = value.substr(1, value.size() - 2);
+            if (!key.empty() && !value.empty()) setenv(key.c_str(), value.c_str(), 0);
+        }
+        std::cout << "flood-sim: đọc biến môi trường từ " << path << '\n';
+        return;
+    }
+}
 
 const char* envOr(const char* name, const char* fallback) {
     const char* v = std::getenv(name);
@@ -51,6 +74,7 @@ int main(int argc, char** argv) {
     std::vector<sim::Fault> faults;
     bool dryRun = false, verbose = true;
 
+    loadDotEnv();
     device::DeviceOptions opts;
     opts.host = envOr("TB_MQTT_HOST", "localhost");
     opts.provisionKey = envOr("TB_PROVISION_KEY", "");

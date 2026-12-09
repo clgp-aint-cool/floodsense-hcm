@@ -66,9 +66,10 @@ class TelemetryTests(unittest.IsolatedAsyncioTestCase):
     async def test_unmapped_device_never_assigned_by_list_position(self):
         service = ThingsBoardService()
         self.addAsyncCleanup(service.tb_client.aclose)
-        self.assertEqual(len(service.stations), 50)
+        self.assertEqual(len(service.stations), 51)  # 50 trạm device-sim + 1 trạm Wokwi
         self.assertIsNone(service._station_index({}, 'some_other_device'))
         self.assertEqual(service._station_index({}, 'VN-HCM-050'), 49)
+        self.assertEqual(service._station_index({}, 'VN-HCM-W01'), 50)
         data = {'device_id': [{'ts': 1, 'value': 'VN-HCM-005'}]}
         self.assertEqual(service._station_index(data, 'anything'), 4)
 

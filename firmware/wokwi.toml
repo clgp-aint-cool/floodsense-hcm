@@ -1,4 +1,6 @@
 # Wokwi cho VS Code: chạy firmware đã build bằng PlatformIO (`pio run`) trên mạch diagram.json.
+# Firmware kết nối ThingsBoard ở host.wokwi.internal:1883 (máy đang chạy docker compose).
+# Tên này chỉ dùng được qua Private IoT Gateway của Wokwi; xem firmware/README.md.
 [wokwi]
 version = 1
 firmware = ".pio/build/esp32dev/firmware.bin"

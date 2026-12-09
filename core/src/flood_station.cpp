@@ -14,6 +14,8 @@ FloodStation::FloodStation(StationHardware hw, StationSettings settings)
     : hw_(hw), settings_(settings) {}
 
 void FloodStation::sample() {
+    lastSampleMs_ = hw_.clock.nowMs();
+    hasSampled_ = true;
     if (auto d = hw_.distance.readDistanceCm()) {
         consecutiveReadErrors_ = 0;
         distanceRawCm_ = *d;
@@ -61,7 +63,10 @@ Telemetry FloodStation::buildTelemetry() {
 void FloodStation::markReported() {
     hasReported_ = true;
     lastReportedStatus_ = status_;
-    lastReportMs_ = hw_.clock.nowMs();
+    // Mốc chu kỳ là lúc ĐO số đo vừa gửi, không phải lúc gửi xong: publish qua mạng mất vài chục ms,
+    // lấy mốc lúc gửi xong thì lần đo sau đúng 1 chu kỳ thấy thiếu vài ms và gói bị dời thêm 1 lần đo
+    // (trên Wokwi: CRITICAL 2 s thành 3 s).
+    lastReportMs_ = hasSampled_ ? lastSampleMs_ : hw_.clock.nowMs();
     rainSinceReportMm_ = 0.0f;
 }
 
