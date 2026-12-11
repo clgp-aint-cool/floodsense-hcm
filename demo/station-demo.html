@@ -287,7 +287,7 @@
         </div>
 
         <div class="panel pad">
-          <div class="ph"><h3>Bên trong trạm, mỗi giây một lần</h3><small>core/src/flood_station.cpp · classifier.cpp</small></div>
+          <div class="ph"><h3>Bên trong trạm, mỗi giây một lần</h3><small>device-sim/flood_sim.py · firmware/src/main.cpp</small></div>
           <div class="brain">
             <div class="bx"><div class="k">① đo 5 mẫu d</div><div class="samples" id="samples"></div><div class="d">trung vị bỏ được mẫu sai (rác trôi, sóng)</div></div>
             <span class="arrow">→</span>
@@ -368,7 +368,7 @@
   </div>
 
   <script>
-    // ===================== HẰNG SỐ (khớp core/include/flood/types.hpp) =====================
+    // ===================== HẰNG SỐ (khớp device-sim/flood_sim.py và firmware) =====================
     const MOUNT = 200, SCALE = 1.5, GROUND = 500, SENSOR_Y = 205;
     const LEVELS = ['SAFE', 'ALERT', 'WARNING', 'CRITICAL'];
     const INTERVAL = { SAFE: 30, ALERT: 10, WARNING: 5, CRITICAL: 2, SENSOR_FAULT: 2 };

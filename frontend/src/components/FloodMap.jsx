@@ -15,13 +15,18 @@ const buttonStyle = {
   color: '#f8fafc', cursor: 'pointer', boxShadow: '0 8px 20px rgba(0,0,0,0.4)',
 };
 
-function markerIcon(color, offline) {
+// Chỉ trạm cần chú ý (ngập sâu, lỗi cảm biến) mới có vòng radar động. 50 vòng chạy cùng lúc nằm
+// dưới các panel blur khiến trình duyệt phải blur lại mỗi khung hình, web giật.
+const PULSE = new Set(['CRITICAL', 'SENSOR_FAULT']);
+
+function markerIcon(color, status) {
+  const offline = status === 'OFFLINE';
   return L.divIcon({
     className: 'custom-road-node-icon', iconSize: [20, 20], iconAnchor: [10, 10],
     html: `
       <div style="position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer;">
-        ${offline ? '' : `<div style="position: absolute; width: 20px; height: 20px; border-radius: 50%; background: ${color}; opacity: 0.35; animation: radar-ping 2.2s infinite;"></div>`}
-        <div style="width: 10px; height: 10px; border-radius: 50%; background: ${color}; border: 2px solid ${offline ? '#64748b' : '#ffffff'}; box-shadow: ${offline ? 'none' : `0 0 10px ${color}`}; z-index: 5;"></div>
+        ${PULSE.has(status) ? `<div class="radar-ping" style="background: ${color};"></div>` : ''}
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: ${color}; border: 2px solid ${offline ? '#64748b' : '#ffffff'}; box-shadow: ${offline ? 'none' : `0 0 8px ${color}`}; z-index: 5;"></div>
       </div>`,
   });
 }
@@ -53,6 +58,7 @@ export default function FloodMap({ devices = [], selectedLocation }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const markersRef = useRef(new Map());
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -62,24 +68,55 @@ export default function FloodMap({ devices = [], selectedLocation }) {
       maxBounds: HCMC_BOUNDS, maxBoundsViscosity: 1.0,
       zoomControl: false, attributionControl: false,
     });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '&copy; OpenStreetMap contributors',
+    // Nền tối Esri (không cần API key). Không dùng tile.openstreetmap.org vì một số mạng/DNS ở VN
+    // không phân giải được tên miền này; CARTO thì đòi API key khi gọi từ localhost.
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
+    L.tileLayer(`${esri}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+      maxZoom: 19, maxNativeZoom: 16, attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.tileLayer(`${esri}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {
+      maxZoom: 19, maxNativeZoom: 16,
     }).addTo(map);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
+    const markers = markersRef.current;
+    return () => { map.remove(); mapRef.current = null; markers.clear(); };
   }, []);
 
-  // Mỗi trạm là một điểm, màu theo mức ngập
+  // Mỗi trạm là một marker, giữ lại giữa các lần cập nhật (WebSocket gửi mỗi giây). Chỉ đổi icon khi
+  // trạng thái đổi và chỉ đổi nội dung popup khi số liệu đổi, để không dựng lại 51 marker mỗi giây
+  // (vừa tốn, vừa làm popup đang mở bị đóng).
   useEffect(() => {
     if (!layerRef.current) return;
-    layerRef.current.clearLayers();
+    const markers = markersRef.current;
+    const seen = new Set();
     devices.forEach(dev => {
+      seen.add(dev.device_id);
       const { color } = SEVERITY[dev.status] || SEVERITY.OFFLINE;
-      L.marker([dev.latitude, dev.longitude], { icon: markerIcon(color, dev.status === 'OFFLINE') })
-        .bindPopup(popupHtml(dev, color))
-        .addTo(layerRef.current);
+      const html = popupHtml(dev, color);
+      let entry = markers.get(dev.device_id);
+      if (!entry) {
+        const marker = L.marker([dev.latitude, dev.longitude], { icon: markerIcon(color, dev.status) })
+          .bindPopup(html)
+          .addTo(layerRef.current);
+        markers.set(dev.device_id, { marker, status: dev.status, html });
+        return;
+      }
+      if (entry.status !== dev.status) {
+        entry.marker.setIcon(markerIcon(color, dev.status));
+        entry.status = dev.status;
+      }
+      if (entry.html !== html) {
+        entry.marker.setPopupContent(html);
+        entry.html = html;
+      }
     });
+    for (const [id, entry] of markers) {
+      if (!seen.has(id)) {
+        entry.marker.remove();
+        markers.delete(id);
+      }
+    }
   }, [devices]);
 
   useEffect(() => {

@@ -1,14 +1,25 @@
-# Hạ tầng tối giản cho đồ án: ThingsBoard CE (kèm PostgreSQL) + backend + frontend.
-#   cp .env.example .env && docker compose up -d
-# Lần đầu ThingsBoard tự cài schema + dữ liệu demo (mất 1-3 phút), sau đó mở
-# http://localhost:8080 (tenant@thingsboard.org / tenant).
+# FloodSense HCM chạy all-in-one: ThingsBoard + tự cấu hình + 50 trạm giả lập + backend + web.
+#
+#   cp .env.example .env
+#   docker compose up -d --build                      # ThingsBoard, tb-init, device-sim, backend, web
+#   docker compose --profile wokwi up firmware        # build firmware ESP32 cho Wokwi trong VS Code
+#   docker compose --profile wokwi-cloud up -d        # chạy ESP32 trên cloud Wokwi (cần token + tunnel)
+#
+# Lần đầu ThingsBoard tự cài schema + dữ liệu demo (1-3 phút). tb-init chờ ThingsBoard sẵn sàng,
+# tạo device profile "flood-station" và rule chain cảnh báo, rồi device-sim mới bắt đầu gửi.
+# Xem phần "Khởi chạy" trong README.md.
+
+x-provision: &provision
+  TB_PROVISION_KEY: ${TB_PROVISION_KEY:-floodsense-provision-key}
+  TB_PROVISION_SECRET: ${TB_PROVISION_SECRET:-floodsense-provision-secret}
+
 services:
   thingsboard:
     image: thingsboard/tb-postgres:3.9.1
     restart: unless-stopped
     ports:
       - "8080:9090" # Web UI + REST API
-      - "1883:1883" # MQTT cho thiết bị / device-sim
+      - "1883:1883" # MQTT cho thiết bị (device-sim, ESP32 trên Wokwi qua host.wokwi.internal)
     environment:
       TB_QUEUE_TYPE: in-memory
       # Trạm im lặng quá 60 s thì ThingsBoard coi là Inactive (mặc định 600 s); kiểm tra mỗi 10 s.
@@ -19,6 +30,47 @@ services:
     volumes:
       - tb-data:/data
       - tb-logs:/var/log/thingsboard
+
+  # Chạy một lần rồi thoát: device profile có provisioning, rule chain Discord, nối vào root chain.
+  tb-init:
+    image: python:3.12-alpine
+    command: ["python", "/tools/tb_init.py"]
+    environment:
+      <<: *provision
+      TB_URL: http://thingsboard:9090
+      TB_TENANT_USER: ${TB_TENANT_USER:-tenant@thingsboard.org}
+      TB_TENANT_PASSWORD: ${TB_TENANT_PASSWORD:-tenant}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      WOKWI_DEVICE_ID: ${WOKWI_DEVICE_ID:-}
+      WOKWI_DEVICE_TOKEN: ${WOKWI_DEVICE_TOKEN:-}
+    volumes:
+      - ./tools/tb_init.py:/tools/tb_init.py:ro
+      - ./rule-chains:/rule-chains:ro
+    depends_on:
+      - thingsboard
+    restart: on-failure
+
+  # 50 trạm giả lập (Python, device-sim/flood_sim.py). Trạm "source": "wokwi" trong stations.json do ESP32 gửi, device-sim bỏ qua.
+  device-sim:
+    build: ./device-sim
+    restart: unless-stopped
+    command:
+      - --host
+      - thingsboard
+      - --scenario
+      - scenarios/${SIM_SCENARIO:-heavy_rain.csv}
+      - --speed
+      - "${SIM_SPEED:-60}"
+      - --count
+      - "${SIM_COUNT:-50}"
+    environment:
+      <<: *provision
+    volumes:
+      # Dùng chung thư mục token với lúc chạy flood_sim.py trên máy. Reset ThingsBoard (xoá volume) thì xoá thư mục này.
+      - ./device-sim/.sim-state:/state
+    depends_on:
+      tb-init:
+        condition: service_completed_successfully
 
   backend:
     build: ./backend
@@ -43,6 +95,50 @@ services:
     depends_on:
       - backend
 
+  # ---- Trạm ESP32 (VN-HCM-W01) trên Wokwi ----
+  # Build firmware.bin vào firmware/.pio/build/esp32dev/ (không cần cài PlatformIO trên máy).
+  # Mặc định firmware nối host.wokwi.internal:1883 = cổng MQTT của ThingsBoard ở trên,
+  # dùng với Wokwi trong VS Code (có sẵn Private IoT Gateway).
+  firmware:
+    profiles: ["wokwi", "wokwi-cloud"]
+    build: ./firmware
+    environment:
+      WOKWI_DEVICE_TOKEN: ${WOKWI_DEVICE_TOKEN:-}
+      WOKWI_TB_HOST: ${WOKWI_TB_HOST:-}
+      WOKWI_TB_PORT: ${WOKWI_TB_PORT:-}
+      WOKWI_DEVICE_ID: ${WOKWI_DEVICE_ID:-}
+    volumes:
+      - ./firmware:/work/firmware
+      - platformio:/root/.platformio
+
+  # Mô phỏng trên cloud Wokwi không thấy được máy này, nên mở tunnel public tới MQTT của ThingsBoard.
+  # Cần đặt trong .env: WOKWI_TB_HOST=bore.pub, WOKWI_TB_PORT=<WOKWI_TUNNEL_PORT>.
+  wokwi-tunnel:
+    profiles: ["wokwi-cloud"]
+    image: ekzhang/bore:latest
+    command: ["local", "1883", "--local-host", "thingsboard", "--to", "bore.pub", "--port", "${WOKWI_TUNNEL_PORT:-41883}"]
+    restart: unless-stopped
+    depends_on:
+      - thingsboard
+
+  wokwi:
+    profiles: ["wokwi-cloud"]
+    build:
+      context: ./firmware
+      dockerfile: wokwi-cli.Dockerfile
+    environment:
+      WOKWI_CLI_TOKEN: ${WOKWI_CLI_TOKEN:-}
+    volumes:
+      - ./firmware:/work/firmware:ro
+    depends_on:
+      firmware:
+        condition: service_completed_successfully
+      wokwi-tunnel:
+        condition: service_started
+      tb-init:
+        condition: service_completed_successfully
+
 volumes:
   tb-data:
   tb-logs:
+  platformio:

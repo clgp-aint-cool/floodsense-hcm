@@ -2124,14 +2124,14 @@
             Trạm đo gắn trên cột đèn cạnh miệng cống: đo <b>mực nước</b> bằng siêu âm chống nước, đo <b>mưa</b>,
             tự phân loại mức ngập, bật <b class="c2">đèn + còi</b> tại chỗ và gửi dữ liệu qua
             <b>MQTT</b> lên <b>ThingsBoard</b>. Web hiển thị bản đồ thời gian thực và gửi cảnh báo Discord khi ngập nặng.
-            Khoảng 50 trạm được giả lập bằng <b class="c1">C++</b> theo kịch bản mưa và triều thật.
+            Khoảng 50 trạm được giả lập bằng <b class="c1">Python</b> theo kịch bản mưa và triều thật.
           </p>
           <div class="rv" style="--i:4;display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;">
             <span class="tag t-1">ESP32</span><span class="tag t-1">Cảm biến siêu âm</span>
             <span class="tag t-1">Bộ đo mưa</span><span class="tag t-1">LCD</span>
             <span class="tag t-2">MQTT</span><span class="tag t-2">ThingsBoard</span>
             <span class="tag t-3">Web bản đồ</span><span class="tag t-3">Discord</span>
-            <span class="tag t-ok">Giả lập C++</span><span class="tag t-ok">Wokwi</span>
+            <span class="tag t-ok">Giả lập Python</span><span class="tag t-ok">Wokwi</span>
           </div>
           <div class="rv" style="--i:5;margin-top:24px;display:flex;gap:28px;">
             <div>
@@ -2255,7 +2255,7 @@
         </div>
         <div class="ag rv" data-go="s-sim"><span class="n hl">07</span>
           <div>
-            <div class="t">Giả lập thiết bị C++</div>
+            <div class="t">Giả lập thiết bị Python</div>
             <div class="s">Kịch bản mưa, triều · khoảng 50 trạm ảo</div>
           </div>
         </div>
@@ -2334,7 +2334,7 @@
           </div>
           <div class="card t3 rv">
             <div class="ctitle c3">③ Kiểm thử được không cần chờ mưa</div>
-            <p class="sm just">Dữ liệu mưa lịch sử (Open-Meteo) và mô hình triều cho phép giả lập 50 trạm bằng C++ và
+            <p class="sm just">Dữ liệu mưa lịch sử (Open-Meteo) và mô hình triều cho phép giả lập 50 trạm bằng Python và
               phát lại trận mưa thật bất cứ lúc nào.</p>
           </div>
           <div class="card tok rv">
@@ -2379,7 +2379,7 @@
           <g>
             <rect x="20" y="220" width="330" height="140" rx="14" fill="var(--panel)" stroke="var(--ok)" />
             <text x="40" y="254" font-size="22">🖥️</text>
-            <text x="76" y="252" font-size="17" font-weight="800" fill="var(--ink)">Giả lập · C++</text>
+            <text x="76" y="252" font-size="17" font-weight="800" fill="var(--ink)">Giả lập · Python</text>
             <text x="40" y="282" font-size="13" fill="var(--ink2)">khoảng 50 trạm ảo</text>
             <text x="40" y="304" font-size="13" fill="var(--ink2)">mực nước theo mưa + triều</text>
             <text x="40" y="326" font-size="13" fill="var(--ink2)">tạo lỗi mất mạng, hỏng cảm biến</text>
@@ -2522,7 +2522,7 @@
               <tr><td>F02</td><td><b>Đo lượng mưa</b></td><td>Gáo lật 0,2 mm/lần; lượng mưa và cường độ mưa</td></tr>
               <tr><td>F03</td><td><b>Phân loại 4 mức ngập</b></td><td>SAFE · ALERT · WARNING · CRITICAL, ngưỡng 20/35/50 cm</td></tr>
               <tr><td>F04</td><td><b>Cảnh báo tại chỗ</b></td><td>Đèn 3 màu, còi ở CRITICAL, LCD hiện mực nước</td></tr>
-              <tr><td>F05</td><td><b>Gửi dữ liệu lên server</b></td><td>Khô gửi thưa, nước cao gửi dày; đệm khi mất mạng</td></tr>
+              <tr><td>F05</td><td><b>Gửi dữ liệu lên server</b></td><td>Khô gửi thưa, nước cao gửi dày; đổi mức gửi ngay</td></tr>
               <tr><td>F06</td><td><b>Nhận cấu hình &amp; lệnh từ xa</b></td><td>Đổi ngưỡng, thử còi, tắt còi từ web</td></tr>
             </tbody>
           </table>
@@ -2676,7 +2676,7 @@
             <div class="kpi"><div class="v c2">0<span class="u">s</span></div><div class="d">đổi mức là gửi ngay</div></div>
           </div>
           <div class="col" style="gap:0;">
-            <div class="chk rv"><span class="bx ok">✓</span><span><b>Mất mạng</b>: đèn, còi, LCD vẫn chạy; giữ số đo và gửi bù.</span></div>
+            <div class="chk rv"><span class="bx ok">✓</span><span><b>Mất mạng</b>: đèn, còi, LCD vẫn chạy; tự kết nối lại.</span></div>
             <div class="chk rv"><span class="bx ok">✓</span><span><b>Từ xa</b>: đổi ngưỡng, thử/tắt còi, không nạp lại firmware.</span></div>
           </div>
         </div>
@@ -2769,13 +2769,13 @@
             <span class="tag t-ok">trạng thái cảm biến</span>
           </div>
           <p class="sm just" style="margin-top:12px;">Ví dụ: trạm ở Q. Bình Thạnh báo mực nước 52 cm, mức CRITICAL, mưa
-            38 mm/h. Ngoài ra trạm gửi một lần các thông tin tĩnh: phiên bản chương trình, chiều cao lắp, tọa độ, quận.</p>
+            38 mm/h. Ngoài ra trạm gửi một lần các thông tin tĩnh: chiều cao lắp, tọa độ, quận.</p>
         </div>
         <div class="col" style="flex:.9;">
-          <div class="chk rv"><span class="bx ok">✓</span><span><b>Gửi tin cậy</b>: server xác nhận đã nhận, nếu không
-              thì trạm gửi lại.</span></div>
-          <div class="chk rv"><span class="bx ok">✓</span><span><b>Mất mạng không mất dữ liệu</b>: trạm giữ số đo lại
-              và gửi bù khi có mạng.</span></div>
+          <div class="chk rv"><span class="bx ok">✓</span><span><b>Gửi ngay khi đổi mức</b>: không chờ hết chu kỳ,
+              nước lên là web thấy liền.</span></div>
+          <div class="chk rv"><span class="bx ok">✓</span><span><b>Tự kết nối lại</b>: mất mạng thì trạm thử lại
+              mỗi 5 s, có mạng là gửi tiếp.</span></div>
           <div class="chk rv"><span class="bx ok">✓</span><span><b>Không cần tải lại trang</b>: backend chỉ đẩy phần
               thay đổi xuống trình duyệt.</span></div>
           <div class="chk rv"><span class="bx ok">✓</span><span><b>Cảnh báo song song</b>: trong lúc lưu số đo,
@@ -2790,7 +2790,7 @@
             data-f="m2.name"></span></span></div>
       <h2 class="rv">Vòng đời trạm đo: <span class="hl">từ lúc bật nguồn tới khi mất mạng</span></h2>
       <p class="sub rv">Chấm sáng đi theo đường bình thường; nhánh đỏ là khi mất mạng. Ở mọi trạng thái, việc đo và
-        cảnh báo tại chỗ vẫn chạy. Trạm giả lập dự kiến đi theo cùng vòng đời này.</p>
+        cảnh báo tại chỗ vẫn chạy. Trạm giả lập đi đủ các bước; trạm ESP32 trên Wokwi dùng mã truy cập tạo sẵn nên vào thẳng KẾT NỐI.</p>
       <div class="row fill">
         <div class="rv" style="flex:1.45;min-height:0;">
           <svg viewBox="0 0 900 500" class="svg-fill">
@@ -2826,11 +2826,11 @@
                 stroke-width="2.5" />
               <text x="680" y="350" fill="var(--ink)">ONLINE</text>
               <text x="680" y="370" font-size="11" font-weight="400" fill="var(--ink3)">gửi số đo · nhận lệnh</text>
-              <text x="680" y="388" font-size="11" font-weight="400" fill="var(--ink3)">gửi bù dữ liệu</text>
+              <text x="680" y="388" font-size="11" font-weight="400" fill="var(--ink3)">nhận ngưỡng mới</text>
               <rect x="300" y="310" width="150" height="100" rx="40" fill="var(--a2-bg)" stroke="var(--a2)" />
               <text x="375" y="352" fill="var(--ink)">KẾT NỐI LẠI</text>
               <text x="375" y="372" font-size="11" font-weight="400" fill="var(--ink3)">thử lại định kỳ</text>
-              <text x="375" y="388" font-size="11" font-weight="400" fill="var(--ink3)">giữ dữ liệu</text>
+              <text x="375" y="388" font-size="11" font-weight="400" fill="var(--ink3)">vẫn đo, cảnh báo</text>
             </g>
             <g font-family="JetBrains Mono" font-size="11.5" fill="var(--ink3)">
               <text x="160" y="100">lần đầu</text>
@@ -2877,8 +2877,8 @@
           </table>
           <div class="card t2 rv">
             <div class="ctitle c2">Mất mạng vẫn an toàn</div>
-            <p class="sm just">Khi mất mạng, đèn và còi vẫn chạy theo mực nước đo được. Số đo được giữ lại kèm thời điểm đo;
-              khi có mạng lại, trạm gửi bù nên biểu đồ không bị đứt đoạn.</p>
+            <p class="sm just">Khi mất mạng, đèn và còi vẫn chạy theo mực nước đo được. Số đo trong lúc mất mạng
+              không được gửi bù; có mạng lại thì trạm gửi tiếp số đo mới.</p>
           </div>
           <div class="card t1 rv">
             <div class="ctitle c1">Trạm "chết" thì sao?</div>
@@ -2894,8 +2894,8 @@
       <div class="lbl"><span class="num">05</span>Luồng 3 · đăng ký &amp; điều khiển từ xa<span class="who">🎤
           <b>TV3</b> · <span data-f="m3.name"></span></span></div>
       <h2 class="rv">Trạm tự đăng ký và <span class="hl">điều khiển từ xa hai chiều</span></h2>
-      <p class="sub rv">Trên: lần đầu bật nguồn, trạm tự xin "giấy phép" rồi gửi số đo. Dưới: người vận hành bấm trên
-        web, lệnh đi xuống trạm và có xác nhận quay về.</p>
+      <p class="sub rv">Trên: lần đầu bật nguồn, trạm giả lập tự xin "giấy phép" rồi gửi số đo (trạm ESP32 trên Wokwi
+        dùng mã tạo sẵn). Dưới: người vận hành bấm trên web, lệnh đi xuống trạm và có xác nhận quay về.</p>
       <div class="rv fill" style="min-height:0;">
         <svg viewBox="0 0 1500 610" class="svg-fill" id="m10">
           <defs>
@@ -3127,7 +3127,7 @@
               <button class="btn" data-fault="net">📴 Mất mạng</button>
               <button class="btn" data-fault="sensor">🔧 Siêu âm hỏng</button>
             </div>
-            <div class="mini" style="margin-top:8px;">Bộ đệm: <b id="vBuf" class="c3">0</b> bản ghi · chu kỳ <b
+            <div class="mini" style="margin-top:8px;">Không gửi được: <b id="vBuf" class="c3">0</b> số đo · chu kỳ <b
                 id="vInt" class="c1">60 s</b></div>
           </div>
           <div class="card" style="padding:12px 16px;flex:1;min-height:0;display:flex;flex-direction:column;">
@@ -3181,9 +3181,9 @@ R= 0mm WiFi</div>
       </div>
     </div>
 
-    <!-- ══════════ 13. GIẢ LẬP C++ ══════════ -->
+    <!-- ══════════ 13. GIẢ LẬP (PYTHON) ══════════ -->
     <div class="slide" id="s-sim">
-      <div class="lbl"><span class="num">07</span>Giả lập thiết bị C++<span class="who">🎤 <b>TV2</b> · <span
+      <div class="lbl"><span class="num">07</span>Giả lập thiết bị Python<span class="who">🎤 <b>TV2</b> · <span
             data-f="m2.name"></span></span></div>
       <h2 class="rv">Khoảng 50 trạm ảo · <span class="hl">số đo giả nhưng hợp lý</span></h2>
       <p class="sub rv">Không sinh số ngẫu nhiên: mưa lấy từ dữ liệu mưa thật, triều theo lịch triều, mực nước lên xuống
@@ -3631,7 +3631,7 @@ R= 0mm WiFi</div>
           <div class="ref"><b>[2]</b> ThingsBoard Authors. <i>Device provisioning</i>. <a>thingsboard.io/docs/user-guide/device-provisioning/</a></div>
           <div class="ref"><b>[3]</b> ThingsBoard Authors. <i>Rule Engine 2.0 · Overview, Alarm nodes, REST API Call node</i>. <a>thingsboard.io/docs/user-guide/rule-engine-2-0/overview/</a></div>
           <div class="ref"><b>[4]</b> OASIS. <i>MQTT Version 3.1.1</i>, OASIS Standard, 2014. <a>docs.oasis-open.org/mqtt/mqtt/v3.1.1/</a></div>
-          <div class="ref"><b>[5]</b> Eclipse Foundation. <i>Eclipse Paho MQTT C++ Client</i>. <a>github.com/eclipse-paho/paho.mqtt.cpp</a></div>
+          <div class="ref"><b>[5]</b> Eclipse Foundation. <i>Eclipse Paho MQTT Python Client</i>. <a>github.com/eclipse-paho/paho.mqtt.python</a></div>
           <div class="ref"><b>[6]</b> Espressif Systems. <i>ESP32 Series Datasheet</i>. <a>espressif.com/en/support/documents/technical-documents</a></div>
           <div class="ref"><b>[7]</b> Open-Meteo. <i>Historical Weather API</i>. <a>open-meteo.com/en/docs/historical-weather-api</a></div>
           <div class="ref"><b>[8]</b> Đài Khí tượng Thủy văn khu vực Nam Bộ. <i>Dự báo thủy triều trạm Phú An, Nhà Bè</i>. <a>kttvnb.vn</a></div>
@@ -3773,10 +3773,10 @@ R= 0mm WiFi</div>
     const TASKS = [
       ['Thiết kế mạch, sơ đồ nối chân, mạch Wokwi', 1, 6],
       ['Đọc cảm biến siêu âm và bộ đo mưa trên ESP32', 1, 8],
-      ['Lõi xử lý C++: lọc nhiễu, phân loại mức ngập, unit test', 1, 8],
+      ['Xử lý tại trạm: lọc nhiễu, phân loại mức ngập, unit test', 1, 8],
       ['Hoàn thiện trạm trên Wokwi, bản vẽ phác thảo, hướng dẫn chạy mô phỏng', 1, 5],
       ['Web: bản đồ, danh sách trạm, chi tiết trạm + biểu đồ', 1, 6],
-      ['Kết nối WiFi/MQTT trên ESP32: tự đăng ký, gửi số đo, đệm khi mất mạng', 2, 7],
+      ['Kết nối WiFi/MQTT trên ESP32: gửi số đo theo chu kỳ, tự kết nối lại', 2, 7],
       ['Cài đặt và cấu hình ThingsBoard', 2, 4],
       ['Chương trình giả lập: sinh mực nước, kịch bản, cảm biến ảo', 2, 8],
       ['Chạy 50 trạm giả lập, tạo lỗi có chủ đích', 2, 6],
@@ -3815,14 +3815,14 @@ R= 0mm WiFi</div>
         'Chọn linh kiện; lập bảng chân GPIO; vẽ sơ đồ khối; dựng mạch 5 khối trên Wokwi', 'Sơ đồ khối, mạch Wokwi', 'Mạch Wokwi chạy đúng sơ đồ'],
       ['Driver cảm biến', 'siêu âm, bộ đo mưa', 2, 3, 1,
         'Đọc cảm biến siêu âm trên Wokwi; đếm số lần nhấn nút (thay gáo mưa); in số đo để kiểm tra', 'Chương trình đọc 2 cảm biến', 'Lệch ≤ 1 cm so với khoảng cách đặt trên Wokwi; đếm đúng số lần nhấn'],
-      ['Lõi xử lý C++', 'lọc nhiễu, phân loại, test', 1, 2, 1,
-        'Lọc nhiễu, phân loại mức ngập, chu kỳ gửi, phát hiện lỗi cảm biến; unit test', 'Thư viện lõi + unit test', 'Test pass; dùng chung cho ESP32 và giả lập'],
+      ['Xử lý tại trạm', 'lọc nhiễu, phân loại, test', 1, 2, 1,
+        'Lọc nhiễu, phân loại mức ngập, chu kỳ gửi, phát hiện lỗi cảm biến; unit test', 'Thư viện lõi + unit test', 'Test pass; dùng cho 50 trạm giả lập'],
       ['Trạm Wokwi, bản vẽ', 'firmware đầy đủ, 4 mức ngập', 5, 6, 1,
         'Chạy firmware đầy đủ trên Wokwi; thử 4 mức ngập bằng cách chỉnh khoảng cách cảm biến; vẽ phác thảo; viết hướng dẫn chạy mô phỏng', 'Dự án Wokwi hoàn chỉnh, 2 bản vẽ, hướng dẫn chạy', 'Chạy 1 giờ không treo; người khác mở và chạy lại được'],
       ['Web bản đồ, chi tiết', 'bản đồ, danh sách, biểu đồ', 3, 4, 1,
         'Bản đồ chấm màu theo mức ngập; danh sách lọc trạm; trang chi tiết có biểu đồ 24 giờ', 'Giao diện web', 'Web đổi màu &lt; 2 s sau khi trạm gửi'],
-      ['MQTT trên ESP32', 'WiFi, tự đăng ký, gửi bù', 3, 4, 2,
-        'Kết nối WiFi; tự đăng ký thiết bị; gửi số đo theo chu kỳ; giữ dữ liệu khi mất mạng và gửi bù', 'Firmware kết nối ThingsBoard', 'Số đo hiện trên ThingsBoard; mất mạng không mất dữ liệu'],
+      ['MQTT trên ESP32', 'WiFi, MQTT, kết nối lại', 3, 4, 2,
+        'Kết nối WiFi; đăng nhập bằng mã truy cập; gửi số đo theo chu kỳ; tự kết nối lại khi mất mạng', 'Firmware kết nối ThingsBoard', 'Số đo hiện trên ThingsBoard; có mạng lại thì tự gửi tiếp'],
       ['Cài đặt ThingsBoard', 'Docker, loại thiết bị', 1, 1, 2,
         'Cài ThingsBoard bằng Docker; tạo loại thiết bị cho trạm đo, bật tự đăng ký', 'Server ThingsBoard chạy được', 'Trạm đăng ký và gửi dữ liệu được'],
       ['Chương trình giả lập', 'mực nước, kịch bản, cảm biến ảo', 2, 3, 2,
@@ -3950,7 +3950,7 @@ R= 0mm WiFi</div>
     lb.onclick = () => lb.classList.remove('on');
 
     /* =====================================================================
-       PHÂN LOẠI DÙNG CHUNG (giống core/classifier.cpp)
+       PHÂN LOẠI (cùng thuật toán với firmware ESP32 và device-sim/flood_sim.py)
        ===================================================================== */
     const LEVELS = ['SAFE', 'ALERT', 'WARNING', 'CRITICAL'];
     const LCOL = ['var(--ok)', 'var(--a3)', 'var(--warn)', 'var(--a2)'];
@@ -4073,9 +4073,9 @@ R= 0mm WiFi</div>
     document.querySelectorAll('[data-fault]').forEach(b => b.onclick = () => {
       const f = b.dataset.fault; S.faults[f] = !S.faults[f]; b.classList.toggle('on', S.faults[f]);
       if (f === 'net') {
-        if (S.faults.net) { S.netSince = performance.now(); log('<b>lỗi</b> mất mạng → trạm thử kết nối lại, giữ dữ liệu', 'k2'); }
+        if (S.faults.net) { S.netSince = performance.now(); log('<b>lỗi</b> mất mạng → trạm thử kết nối lại, đèn/còi vẫn chạy', 'k2'); }
         else {
-          log(`<b>có mạng</b> · gửi bù <b>${S.buf}</b> số đo đã giữ`, 'kok'); S.buf = 0; alarm('STATION_OFFLINE', false);
+          log(`<b>có mạng</b> · gửi tiếp số đo mới (bỏ <b>${S.buf}</b> số đo lúc mất mạng)`, 'kok'); S.buf = 0; alarm('STATION_OFFLINE', false);
           publish('flush');
         }
       }
@@ -4084,7 +4084,7 @@ R= 0mm WiFi</div>
     $('btnMute').onclick = () => { S.mutedUntil = performance.now() + 4000; log('<b>lệnh</b> tắt còi từ web → trạm tắt còi', 'k3'); };
 
     function readSensor() {
-      // 5 mẫu siêu âm → median, giống core/median_filter.hpp
+      // 5 mẫu siêu âm → median, giống firmware và flood_sim.py
       const v = [];
       for (let i = 0; i < 5; i++) {
         if (Math.random() < .01) continue;                                   // timeout
@@ -4111,7 +4111,7 @@ R= 0mm WiFi</div>
     }
     function publish(why) {
       const p = payload();
-      if (S.faults.net) { S.buf = Math.min(200, S.buf + 1); log(`<b>mất mạng</b> giữ số đo #${S.buf}`, 'k3'); return; }
+      if (S.faults.net) { S.buf = Math.min(200, S.buf + 1); log(`<b>mất mạng</b> không gửi được số đo #${S.buf}`, 'k3'); return; }
       const short = `{"water_level_cm":${p.water_level_cm},"status":"${p.status}","rainfall_mm":${p.rainfall_mm}${p.sensor_fault ? ',"sensor_fault":true' : ''}}`;
       log(`<b>gửi</b> ${short}${why === 'change' ? ' <b class="k3">← đổi mức</b>' : ''}`, 'k1');
       const rows = [['water_level_cm', p.water_level_cm], ['status', p.status], ['rainfall_mm', p.rainfall_mm], ['distance_raw_cm', p.distance_raw_cm],

@@ -1,5 +1,5 @@
 # PlatformIO pre-script: đọc ../.env (và biến môi trường) rồi truyền cấu hình trạm vào firmware
-# bằng -D, để không phải ghi host, provisioning key/secret vào mã nguồn. Xem src/config.h.
+# bằng -D, để không phải ghi host, access token vào mã nguồn. Xem src/config.h.
 import os
 
 Import("env")  # noqa: F821 (do PlatformIO cung cấp)
@@ -10,8 +10,7 @@ STRING_KEYS = {
     "WOKWI_WIFI_SSID": "WIFI_SSID",
     "WOKWI_WIFI_PASS": "WIFI_PASS",
     "WOKWI_DEVICE_ID": "DEVICE_ID",
-    "TB_PROVISION_KEY": "TB_PROVISION_KEY",
-    "TB_PROVISION_SECRET": "TB_PROVISION_SECRET",
+    "WOKWI_DEVICE_TOKEN": "TB_TOKEN",
 }
 INT_KEYS = {"WOKWI_TB_PORT": "TB_PORT"}
 
@@ -49,5 +48,5 @@ for key, macro in INT_KEYS.items():
         defines.append((macro, value))
 
 env.Append(CPPDEFINES=defines)  # noqa: F821
-shown = ", ".join(m for m, _ in defines if m != "TB_PROVISION_SECRET") or "không có"
+shown = ", ".join(m for m, _ in defines if m != "TB_TOKEN") or "không có"
 print(f"[load_env] cấu hình từ .env: {shown}")

@@ -133,7 +133,7 @@ Trong toàn bộ báo cáo, các thành viên được gọi tắt là TV1, TV2,
 
 \textbf{FloodSense HCM -- Trạm IoT giám sát và cảnh báo ngập đường phố TP.~Hồ Chí Minh.}
 
-FloodSense HCM là một trạm đo nhỏ gắn trên cột đèn cạnh miệng cống. Trạm dùng cảm biến siêu âm chống nước đo mực nước trên mặt đường và bộ đo mưa kiểu gáo lật đo lượng mưa. Từ số đo, trạm tự phân loại 4 mức ngập, bật đèn và còi ngay tại chỗ rồi gửi dữ liệu qua giao thức MQTT lên nền tảng ThingsBoard. Một trang web hiển thị bản đồ các trạm theo thời gian thực, và khi một điểm ngập nặng thì hệ thống gửi tin nhắn cảnh báo vào kênh Discord. Để kiểm thử mà không cần chờ trời mưa, nhóm viết thêm chương trình C++ giả lập 50 trạm chạy theo dữ liệu mưa và triều thật.
+FloodSense HCM là một trạm đo nhỏ gắn trên cột đèn cạnh miệng cống. Trạm dùng cảm biến siêu âm chống nước đo mực nước trên mặt đường và bộ đo mưa kiểu gáo lật đo lượng mưa. Từ số đo, trạm tự phân loại 4 mức ngập, bật đèn và còi ngay tại chỗ rồi gửi dữ liệu qua giao thức MQTT lên nền tảng ThingsBoard. Một trang web hiển thị bản đồ các trạm theo thời gian thực, và khi một điểm ngập nặng thì hệ thống gửi tin nhắn cảnh báo vào kênh Discord. Để kiểm thử mà không cần chờ trời mưa, nhóm viết thêm chương trình Python giả lập 50 trạm chạy theo dữ liệu mưa và triều thật.
 
 \subsection{Bối cảnh và vấn đề}
 
@@ -160,7 +160,7 @@ Ngoài ra, trạm quan trắc chuyên dụng có giá cao nên khó lắp dày �
   \item Đo mực nước trên mặt đường với sai số khoảng $\pm 1$~cm và lượng mưa với độ phân giải 0,2~mm.
   \item Cảnh báo tại chỗ trong vòng 1 chu kỳ đo, kể cả khi mất mạng.
   \item Dữ liệu hiện trên bản đồ web dưới 2 giây sau khi trạm gửi.
-  \item Phạm vi đồ án: \textbf{chỉ mô phỏng}, không chế tạo trạm thật. Gồm 1 trạm ESP32 chạy trên trình giả lập Wokwi và 50 trạm giả lập bằng chương trình C++, cùng kết nối nền tảng ThingsBoard Community Edition chạy bằng Docker. Bảng linh kiện và bản vẽ phác thảo dùng để dự toán khi triển khai thật.
+  \item Phạm vi đồ án: \textbf{chỉ mô phỏng}, không chế tạo trạm thật. Gồm 1 trạm ESP32 chạy trên trình giả lập Wokwi và 50 trạm giả lập bằng một chương trình Python, cùng kết nối nền tảng ThingsBoard Community Edition chạy bằng Docker. Bảng linh kiện và bản vẽ phác thảo dùng để dự toán khi triển khai thật.
 \end{itemize}
 
 % ======================================================================
@@ -181,7 +181,7 @@ Hệ thống gồm 4 lớp: thiết bị $\rightarrow$ MQTT $\rightarrow$ Things
   \item \textbf{ThingsBoard CE:} quản lý thiết bị, lưu chuỗi thời gian vào PostgreSQL, chạy rule chain để tạo cảnh báo và gọi webhook Discord.
   \item \textbf{Backend:} lấy dữ liệu từ ThingsBoard, cung cấp cho trang web và chuyển lệnh từ trang quản trị xuống trạm. Danh sách trạm (mã, tên, tọa độ, quận) đọc từ cùng một file cấu hình với công cụ giả lập nên chỉ khai báo một lần.
   \item \textbf{Web React + Leaflet:} bản đồ thời gian thực, trang chi tiết trạm và trang quản trị.
-  \item \textbf{Công cụ giả lập (C++):} giả lập nhiều trạm, kết nối ThingsBoard như trạm thật.
+  \item \textbf{Công cụ giả lập (Python):} giả lập nhiều trạm, kết nối ThingsBoard như trạm thật.
 \end{itemize}
 
 % ======================================================================
@@ -224,12 +224,10 @@ F04.4 & Hoạt động khi mất mạng & Đèn, còi, LCD vẫn chạy theo s�
 \fc{F05} & \textbf{Gửi dữ liệu lên server} & Chu kỳ gửi thích nghi theo mức ngập, đổi mức gửi ngay & \ref{sec:f05} \\ \hline
 F05.1 & Chu kỳ thích nghi & Trời khô gửi thưa, nước càng cao gửi càng dày & \\ \hline
 F05.2 & Gửi khi đổi mức & Đổi mức ngập thì gửi ngay, không chờ hết chu kỳ & \\ \hline
-F05.3 & Gửi tin cậy & Server xác nhận đã nhận, nếu không thì gửi lại & \\ \hline
-F05.4 & Đệm khi mất mạng & Giữ dữ liệu khi mất mạng, gửi bù khi có mạng & \\ \hline
-F05.5 & Tự kết nối lại & Tự kết nối lại khi mạng có trở lại & \\ \hline
-F05.6 & Gửi thuộc tính tĩnh & Phiên bản firmware, chiều cao lắp, tọa độ, quận & \\ \hline
+F05.3 & Tự kết nối lại & Tự kết nối lại khi mạng có trở lại & \\ \hline
+F05.4 & Gửi thuộc tính tĩnh & Chiều cao lắp, tọa độ, quận & \\ \hline
 \fc{F06} & \textbf{Nhận cấu hình và lệnh từ xa} & Đổi ngưỡng, thử còi, tắt còi từ web & \ref{sec:f06} \\ \hline
-F06.1 & Đổi ngưỡng, chu kỳ & Áp dụng ngay, không cần nạp lại chương trình & \\ \hline
+F06.1 & Đổi ngưỡng & Áp dụng ngay, không cần nạp lại chương trình & \\ \hline
 F06.2 & Thử còi & Bật còi và đèn đỏ vài giây để kiểm tra & \\ \hline
 F06.3 & Tắt còi & Tắt còi đang kêu (thay cho nút nhấn tại chỗ) & \\ \hline
 F06.4 & Hỏi trạng thái & Trả về số đo và tình trạng hiện tại & \\ \hline
@@ -309,12 +307,12 @@ Khi nước rút, trạm chỉ hạ mức khi nước đã xuống thấp hơn n
 Ba đèn xanh, vàng, đỏ và còi đặt ở mặt trước hộp để người đi đường nhìn thấy từ xa. Còi chỉ kêu khi ngập nặng và có thể tắt từ trang quản trị. Màn hình nhỏ hiển thị mực nước, mức ngập, lượng mưa và tình trạng kết nối. Phần cảnh báo tại chỗ hoạt động cả khi mất mạng.
 
 \subsubsection{F05 -- Gửi dữ liệu lên server}\label{sec:f05}
-Trạm gửi số đo lên ThingsBoard qua giao thức MQTT. Khi trời khô, trạm gửi thưa (khoảng 1 phút một lần) để tiết kiệm pin; nước càng cao gửi càng dày (tới vài giây một lần), và gửi ngay khi mức ngập thay đổi. Mỗi bản tin gồm mã trạm, mực nước, mức ngập, lượng mưa, tọa độ, cường độ sóng WiFi và trạng thái cảm biến. Khi mất mạng, trạm giữ lại dữ liệu và gửi bù khi có mạng trở lại, nên lịch sử không bị đứt đoạn.
+Trạm gửi số đo lên ThingsBoard qua giao thức MQTT. Khi trời khô, trạm gửi thưa (khoảng 1 phút một lần) để tiết kiệm pin; nước càng cao gửi càng dày (tới vài giây một lần), và gửi ngay khi mức ngập thay đổi. Mỗi bản tin gồm mã trạm, mực nước, mức ngập, lượng mưa và trạng thái cảm biến; tọa độ và chiều cao lắp được gửi một lần lúc kết nối. Khi mất mạng, trạm vẫn đo và cảnh báo tại chỗ, đồng thời tự kết nối lại; các số đo trong lúc mất mạng không được gửi bù.
 
 \subsubsection{F06 -- Nhận cấu hình và lệnh từ xa}\label{sec:f06}
 Người vận hành có thể điều khiển trạm từ web mà không cần ra hiện trường:
 \begin{itemize}
-  \item \textbf{Đổi cấu hình:} đổi ngưỡng ngập và chu kỳ gửi; trạm áp dụng ngay, không cần nạp lại chương trình.
+  \item \textbf{Đổi ngưỡng:} đổi ngưỡng ngập của từng trạm; trạm áp dụng ngay, không cần nạp lại chương trình.
   \item \textbf{Thử còi:} bật còi và đèn đỏ vài giây để kiểm tra phần cứng.
   \item \textbf{Tắt còi:} tắt còi đang kêu (thay cho nút nhấn tại chỗ).
   \item \textbf{Hỏi trạng thái:} trạm trả về số đo và tình trạng hiện tại.
@@ -323,7 +321,7 @@ Người vận hành có thể điều khiển trạm từ web mà không cần 
 \subsection{Nền tảng ThingsBoard}
 
 \subsubsection{F07 -- Tự đăng ký thiết bị}\label{sec:f07}
-Khi lắp trạm mới, người lắp không phải tạo thiết bị bằng tay trên server. Lần đầu khởi động, trạm tự đăng ký với ThingsBoard bằng một khóa chung của dự án, nhận về mã truy cập riêng và lưu lại để dùng cho các lần sau.
+Khi lắp trạm mới, người lắp không phải tạo thiết bị bằng tay trên server. Lần đầu khởi động, trạm tự đăng ký với ThingsBoard bằng một khóa chung của dự án, nhận về mã truy cập riêng và lưu lại để dùng cho các lần sau. Trong đồ án, 50 trạm giả lập dùng cách này; riêng trạm ESP32 trên Wokwi dùng mã truy cập cố định được tạo sẵn trên ThingsBoard khi khởi động hệ thống, để firmware gọn hơn.
 
 \subsubsection{F08 -- Tạo và xóa cảnh báo ngập}\label{sec:f08}
 ThingsBoard lưu toàn bộ lịch sử số đo. Khi một trạm báo mực nước từ 50~cm trở lên, hệ thống tạo cảnh báo ngập nghiêm trọng; khi nước rút thì tự xóa cảnh báo. Nếu một trạm im lặng quá 2 phút, hệ thống tạo cảnh báo trạm mất kết nối.
@@ -349,13 +347,13 @@ Người vận hành đăng nhập để vào trang quản trị. Tại đây c�
 \subsection{Công cụ giả lập}
 
 \subsubsection{F13 -- Giả lập nhiều trạm}\label{sec:f13}
-Để kiểm thử và demo mà không cần chờ trời mưa, nhóm sẽ viết một chương trình C++ giả lập khoảng 50 trạm đặt tại các điểm hay ngập của thành phố. Mỗi trạm giả lập kết nối tới ThingsBoard giống hệt trạm thật, chỉ khác là số đo được tính từ kịch bản thay vì đọc cảm biến. Công cụ dự kiến có:
+Để kiểm thử và demo mà không cần chờ trời mưa, nhóm sẽ viết một chương trình Python gọn (một file, dùng thư viện MQTT Paho) giả lập khoảng 50 trạm đặt tại các điểm hay ngập của thành phố. Mỗi trạm giả lập kết nối tới ThingsBoard giống hệt trạm thật, chỉ khác là số đo được tính từ kịch bản thay vì đọc cảm biến. Công cụ dự kiến có:
 \begin{itemize}
   \item kịch bản trời khô, mưa lớn và mưa trùng triều cường, dựa trên dữ liệu mưa và triều thực tế;
   \item tua nhanh thời gian để một trận mưa vài giờ chạy xong trong vài phút;
   \item tạo lỗi có chủ đích (trạm mất mạng, cảm biến hỏng) để kiểm tra các cảnh báo tương ứng.
 \end{itemize}
-Song song đó, mạch của trạm được dựng trên trình giả lập Wokwi thay cho trạm thật: cảm biến siêu âm HC-SR04 của Wokwi đóng vai JSN-SR04T (cùng cách đọc chân TRIG/ECHO), một nút bấm đóng vai gáo mưa (mỗi lần nhấn là một lần lật gáo). Mạch Wokwi có thêm hai công tắc gạt để giả lỗi mất mạng và hỏng cảm biến, dùng khi kiểm thử các cảnh báo tương ứng.
+Song song đó, mạch của trạm được dựng trên trình giả lập Wokwi thay cho trạm thật: cảm biến siêu âm HC-SR04 của Wokwi đóng vai JSN-SR04T (cùng cách đọc chân TRIG/ECHO), một nút bấm đóng vai gáo mưa (mỗi lần nhấn là một lần lật gáo). Mạch Wokwi có thêm một công tắc gạt để giả lỗi hỏng cảm biến, dùng khi kiểm thử cảnh báo tương ứng.
 
 % ======================================================================
 \section{Phần cứng và danh sách linh kiện}
@@ -379,15 +377,15 @@ ESP32 ở trung tâm, xung quanh là 5 khối ngoại vi: cảm biến siêu âm
 \hline
 \rowcolor{rowgray}\textbf{Khối} & \textbf{GPIO} & \textbf{Giao tiếp} \\ \hline
 JSN-SR04T & 5 / 18 & TRIG / ECHO; ECHO qua cầu chia áp 1\,k$\Omega$ / 2\,k$\Omega$ hạ 5 V xuống 3,3 V \\ \hline
-Rain gauge & 19 & Tiếp điểm nối GND, dùng điện trở kéo lên trong ESP32; đọc chân mỗi 5 ms, chỉ đếm khi chân giữ mức thấp 15 ms \\ \hline
+Rain gauge & 19 & Tiếp điểm nối GND, dùng điện trở kéo lên trong ESP32; đọc chân liên tục, chỉ đếm khi chân giữ mức thấp 15 ms \\ \hline
 LCD 1602 I2C & 21 / 22 & SDA / SCL, địa chỉ 0x27 \\ \hline
 LED xanh/vàng/đỏ & 25 / 26 / 27 & Qua điện trở 220\,$\Omega$ \\ \hline
 Còi buzzer & 14 & Qua transistor NPN; trên Wokwi nối thẳng vì Wokwi không có linh kiện transistor \\ \hline
-Công tắc giả lỗi (chỉ trên Wokwi) & 32 / 33 & Lỗi mạng / lỗi cảm biến; gạt sang phải nối GND là bật lỗi \\ \hline
+Công tắc giả lỗi (chỉ trên Wokwi) & 33 & Lỗi cảm biến; gạt sang phải nối GND là bật lỗi \\ \hline
 \end{tabular}
 \end{table}
 
-Gáo mưa không dùng ngắt cạnh xuống: tiếp điểm bị dội khi đóng mở, khiến một lần lật bị đếm thành hai hoặc bị bỏ sót. Khi chạy thử trên Wokwi, 5 lần nhấn cho ra từ 0,6 đến 1,4~mm thay vì 1,0~mm. Vì vậy firmware dùng một tác vụ riêng đọc chân đều đặn và lọc dội, cho kết quả đúng 1,0~mm.
+Gáo mưa không dùng ngắt cạnh xuống: tiếp điểm bị dội khi đóng mở, khiến một lần lật bị đếm thành hai hoặc bị bỏ sót. Khi chạy thử trên Wokwi, 5 lần nhấn cho ra từ 0,6 đến 1,4~mm thay vì 1,0~mm. Vì vậy firmware đọc chân liên tục trong vòng lặp chính và lọc dội (chỉ đếm khi chân giữ mức thấp đủ 15~ms), cho kết quả đúng 1,0~mm.
 
 Firmware tính khoảng cách với tốc độ âm thanh 340~m/s cho khớp với cảm biến của Wokwi. Khi lắp trạm thật ở TP.HCM, nhiệt độ ngoài trời khoảng 30~°C nên đặt khoảng 349~m/s. Nếu giữ 340~m/s, khoảng cách đo được ngắn hơn thực tế khoảng 2,6\%, tức khoảng 5~cm khi cảm biến cao 2~m.
 
@@ -509,10 +507,10 @@ Công việc được chia thành 16 hạng mục, mỗi hạng mục chỉ do \
 \endhead
 1 & Thiết kế mạch, sơ đồ nối chân, mạch Wokwi & TV1 & 6\% \\ \hline
 2 & Đọc cảm biến siêu âm và bộ đo mưa trên ESP32 & TV1 & 8\% \\ \hline
-3 & Lõi xử lý C++: lọc nhiễu, phân loại mức ngập, unit test & TV1 & 8\% \\ \hline
+3 & Xử lý tại trạm: lọc nhiễu, phân loại mức ngập, unit test & TV1 & 8\% \\ \hline
 4 & Hoàn thiện trạm trên Wokwi, bản vẽ phác thảo, hướng dẫn chạy mô phỏng & TV1 & 5\% \\ \hline
 5 & Web: bản đồ, danh sách trạm, chi tiết trạm + biểu đồ & TV1 & 6\% \\ \hline
-6 & Kết nối WiFi/MQTT trên ESP32: tự đăng ký, gửi số đo, đệm khi mất mạng & TV2 & 7\% \\ \hline
+6 & Kết nối WiFi/MQTT trên ESP32: gửi số đo theo chu kỳ, tự kết nối lại & TV2 & 7\% \\ \hline
 7 & Cài đặt và cấu hình ThingsBoard & TV2 & 4\% \\ \hline
 8 & Chương trình giả lập: sinh mực nước, kịch bản, cảm biến ảo & TV2 & 8\% \\ \hline
 9 & Chạy 50 trạm giả lập, tạo lỗi có chủ đích & TV2 & 6\% \\ \hline
@@ -586,10 +584,10 @@ Bảng~\ref{tab:plan} lập kế hoạch cho từng hạng mục trong bảng ph
 \endhead
 1 & Thiết kế mạch, Wokwi (TV1) & Chọn linh kiện; lập bảng chân GPIO; vẽ sơ đồ khối; dựng mạch 5 khối trên Wokwi & Sơ đồ khối, mạch Wokwi & Mạch Wokwi chạy đúng sơ đồ & 1 \\ \hline
 2 & Driver cảm biến (TV1) & Đọc cảm biến siêu âm trên Wokwi; đếm số lần nhấn nút (thay gáo mưa); in số đo để kiểm tra & Chương trình đọc 2 cảm biến & Số đo lệch $\leq$ 1 cm so với khoảng cách đặt trên Wokwi; đếm đúng số lần nhấn & 2--3 \\ \hline
-3 & Lõi xử lý C++ (TV1) & Viết phần lọc nhiễu, phân loại mức ngập, chu kỳ gửi, phát hiện lỗi cảm biến; viết unit test & Thư viện lõi và bộ unit test & Toàn bộ test pass; dùng chung cho ESP32 và giả lập & 1--2 \\ \hline
+3 & Xử lý tại trạm (TV1) & Viết phần lọc nhiễu, phân loại mức ngập, chu kỳ gửi, phát hiện lỗi cảm biến; viết unit test & Thuật toán trong firmware và chương trình giả lập, bộ unit test & Toàn bộ test pass; firmware ESP32 và 50 trạm giả lập dùng cùng ngưỡng và cùng thuật toán & 1--2 \\ \hline
 4 & Trạm Wokwi, bản vẽ (TV1) & Chạy firmware đầy đủ trên Wokwi; thử đủ 4 mức ngập bằng cách chỉnh khoảng cách cảm biến; vẽ bản vẽ phác thảo; viết hướng dẫn chạy mô phỏng & Dự án Wokwi hoàn chỉnh, 2 bản vẽ, hướng dẫn chạy & Chạy liên tục 1 giờ không treo; người khác mở và chạy lại được & 5--6 \\ \hline
 5 & Web bản đồ, chi tiết (TV1) & Bản đồ chấm màu theo mức ngập; danh sách lọc trạm; trang chi tiết có biểu đồ 24 giờ & Giao diện web & Web đổi màu $<$ 2 s sau khi trạm gửi & 3--4 \\ \hline
-6 & MQTT trên ESP32 (TV2) & Kết nối WiFi; tự đăng ký thiết bị; gửi số đo theo chu kỳ; giữ dữ liệu khi mất mạng và gửi bù & Firmware kết nối ThingsBoard & Số đo hiện trên ThingsBoard; mất mạng không mất dữ liệu & 3--4 \\ \hline
+6 & MQTT trên ESP32 (TV2) & Kết nối WiFi; đăng nhập bằng mã truy cập; gửi số đo theo chu kỳ; tự kết nối lại khi mất mạng & Firmware kết nối ThingsBoard & Số đo hiện trên ThingsBoard; có mạng lại thì tự gửi tiếp & 3--4 \\ \hline
 7 & Cài đặt ThingsBoard (TV2) & Cài ThingsBoard bằng Docker; tạo loại thiết bị cho trạm đo, bật tự đăng ký & Server ThingsBoard chạy được & Trạm đăng ký và gửi dữ liệu được & 1 \\ \hline
 8 & Chương trình giả lập (TV2) & Xây dựng cách sinh mực nước theo mưa và triều; đọc kịch bản; giả lập 2 cảm biến & Chương trình giả lập & Mực nước giả lập lên xuống hợp lý theo kịch bản & 2--3 \\ \hline
 9 & 50 trạm, tạo lỗi (TV2) & Kết nối MQTT cho trạm giả lập; chạy 50 trạm cùng lúc; tạo lỗi mất mạng, hỏng cảm biến & 50 trạm giả lập & 50 trạm hiện trên ThingsBoard; lỗi xảy ra đúng lúc & 4--5 \\ \hline
@@ -617,7 +615,7 @@ Báo cáo trình bày kế hoạch xây dựng FloodSense HCM, một hệ thốn
 \bibitem{tb-prov} ThingsBoard Authors. \textit{Device provisioning}. \url{https://thingsboard.io/docs/user-guide/device-provisioning/}
 \bibitem{tb-rule} ThingsBoard Authors. \textit{Rule Engine 2.0 -- Overview, Alarm nodes, REST API Call node}. \url{https://thingsboard.io/docs/user-guide/rule-engine-2-0/overview/}
 \bibitem{mqtt311} OASIS. \textit{MQTT Version 3.1.1}, OASIS Standard, 2014. \url{https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html}
-\bibitem{paho} Eclipse Foundation. \textit{Eclipse Paho MQTT C++ Client}. \url{https://github.com/eclipse-paho/paho.mqtt.cpp}
+\bibitem{paho} Eclipse Foundation. \textit{Eclipse Paho MQTT Python Client}. \url{https://github.com/eclipse-paho/paho.mqtt.python}
 \bibitem{esp32} Espressif Systems. \textit{ESP32 Series Datasheet}. \url{https://www.espressif.com/en/support/documents/technical-documents}
 \bibitem{openmeteo} Open-Meteo. \textit{Historical Weather API}. \url{https://open-meteo.com/en/docs/historical-weather-api}
 \bibitem{kttv} Đài Khí tượng Thủy văn khu vực Nam Bộ. \textit{Dự báo thủy triều trạm Phú An, Nhà Bè}. \url{https://kttvnb.vn}

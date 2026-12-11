@@ -46,18 +46,26 @@ body, html {
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
 }
 
+/* Thẻ trạm nằm trên sidebar đã blur sẵn: không blur lồng thêm 51 lần. */
 .glass-card {
   background: rgba(24, 28, 38, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: all 0.25s ease-in-out;
+  transition: background-color 0.25s ease-in-out, border-color 0.25s ease-in-out, transform 0.25s ease-in-out;
 }
 
 .glass-card:hover {
   background: rgba(30, 35, 48, 0.85);
   border-color: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
+}
+
+.radar-ping {
+  position: absolute; width: 20px; height: 20px; border-radius: 50%; opacity: 0.35;
+  animation: radar-ping 2.2s infinite; will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-ping { animation: none; }
 }
 
 @keyframes radar-ping {
@@ -73,10 +81,6 @@ body, html {
   height: 100% !important;
   background: #090a0f !important;
   font-family: var(--font-sans) !important;
-}
-
-.leaflet-tile {
-  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(95%);
 }
 
 .leaflet-control-zoom {
